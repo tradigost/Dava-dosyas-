@@ -23,6 +23,7 @@ import { LobbyView } from './components/LobbyView';
 import { BriefingView } from './components/BriefingView';
 import { WaitingTurnView } from './components/WaitingTurnView';
 import { AuthModal } from './components/AuthModal';
+import { SuspectNotesDrawer } from './components/SuspectNotesDrawer';
 import { soundManager } from './utils/audioEffects';
 import { mergeScenarios } from './utils/scenarioUtils';
 import { shouldShowEnvelopeAd } from './services/monetization';
@@ -593,6 +594,10 @@ export default function App() {
           />
         )}
       </main>
+
+      {(gameView === 'BRIEFING' || gameView === 'ENVELOPE_ACTIVE' || gameView === 'ACCUSATION') && (
+        <SuspectNotesDrawer scenarioId={scenario.id} suspects={scenario.suspects} />
+      )}
 
       <Suspense fallback={null}>
         {/* Online Room & WhatsApp Modal */}
