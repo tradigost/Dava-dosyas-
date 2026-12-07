@@ -27,17 +27,17 @@ export const BriefingView: React.FC<BriefingViewProps> = ({
     <div className="max-w-3xl mx-auto py-6 sm:py-10 px-3 sm:px-4">
       {isHost ? (
         /* Host View: Reads the case prologue aloud to the table */
-        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-6 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.08)] space-y-6 relative overflow-hidden">
+        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.08)] space-y-6 relative overflow-hidden">
           
           {/* Header Banner */}
           <div className="border-b border-[#1f1c18] pb-3">
             <div className="flex items-center gap-2 text-[#8b1e1e] text-xs font-typewriter font-bold uppercase tracking-widest mb-1.5">
               MASA ŞEFİ OLAY YERİ BRİFİNGİ
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold font-typewriter text-[#1f1c18] tracking-tight">
+            <h2 className="text-xl sm:text-3xl font-bold font-typewriter text-[#1f1c18] tracking-tight break-words">
               {scenario.title.toUpperCase()}
             </h2>
-            <p className="text-sm text-[#575046] mt-1">
+            <p className="text-sm text-[#575046] mt-1 break-words">
               {scenario.subtitle}
             </p>
           </div>
@@ -48,22 +48,22 @@ export const BriefingView: React.FC<BriefingViewProps> = ({
           </div>
 
           {/* Victim & Crime Scene Dossier Sheet */}
-          <div className="bg-[#faf6ed] border border-[#d6cdbc] rounded-sm p-5 space-y-4 text-xs sm:text-sm leading-relaxed">
+          <div className="bg-[#faf6ed] border border-[#d6cdbc] rounded-sm p-4 sm:p-5 space-y-4 text-xs sm:text-sm leading-relaxed">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-y border-dashed border-[#c8bfae] py-3">
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] font-typewriter text-[#575046] uppercase block">Maktul:</span>
-                <strong className="text-[#1f1c18]">{scenario.victim.name} ({scenario.victim.age})</strong>
-                <span className="text-[#4a443c] block text-[11px]">{scenario.victim.title}</span>
+                <strong className="text-[#1f1c18] break-words">{scenario.victim.name} ({scenario.victim.age})</strong>
+                <span className="text-[#4a443c] block text-[11px] break-words">{scenario.victim.title}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] font-typewriter text-[#575046] uppercase block">Olay Yeri & Tahmini Saat:</span>
-                <span className="text-[#1f1c18]">{scenario.victim.locationOfBody}</span>
-                <span className="text-[#8b1e1e] block font-typewriter text-[11px]">{scenario.victim.timeOfDeath}</span>
+                <span className="text-[#1f1c18] break-words">{scenario.victim.locationOfBody}</span>
+                <span className="text-[#8b1e1e] block font-typewriter text-[11px] break-words">{scenario.victim.timeOfDeath}</span>
               </div>
             </div>
 
             {/* Narrative Story */}
-            <div className="text-[#1f1c18] font-typewriter text-sm sm:text-base leading-relaxed space-y-3">
+            <div className="text-[#1f1c18] font-typewriter text-sm sm:text-base leading-relaxed space-y-3 break-words">
               <p>
                 {scenario.synopsis}
               </p>
@@ -86,9 +86,9 @@ export const BriefingView: React.FC<BriefingViewProps> = ({
                 soundManager.playSuccessSound();
                 onFinishBriefing();
               }}
-              className="w-full py-4 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] font-bold rounded-sm uppercase tracking-wider text-sm sm:text-base transition-all shadow-xl flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3.5 sm:py-4 px-4 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] font-bold rounded-sm uppercase tracking-wider text-xs sm:text-base transition-all shadow-xl flex items-center justify-center gap-2 cursor-pointer text-center"
             >
-              <Play className="w-4 h-4 fill-current" />
+              <Play className="w-4 h-4 fill-current shrink-0" />
               <span>
                 MASAYA SESLİ OKUDUM · 1. ZARFI BAŞLAT
               </span>
@@ -101,7 +101,7 @@ export const BriefingView: React.FC<BriefingViewProps> = ({
         </div>
       ) : (
         /* Guest View: Shows logo & waiting status */
-        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-8 sm:p-12 text-center shadow-[0_2px_12px_rgba(31,28,24,0.08)] space-y-6">
+        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-6 sm:p-12 text-center shadow-[0_2px_12px_rgba(31,28,24,0.08)] space-y-6">
           <div className="w-16 h-16 rounded-full bg-[#8b1e1e]/10 border border-[#8b1e1e]/40 flex items-center justify-center mx-auto text-[#8b1e1e]">
             <Play className="w-8 h-8 text-[#8b1e1e]" />
           </div>
@@ -110,7 +110,7 @@ export const BriefingView: React.FC<BriefingViewProps> = ({
             <span className="text-[10px] font-typewriter uppercase tracking-widest text-[#8b1e1e] block">
               SUÇ DOSYASI · VAKA BRİFİNGİ
             </span>
-            <h2 className="text-xl sm:text-2xl font-bold font-typewriter text-[#1f1c18]">
+            <h2 className="text-xl sm:text-2xl font-bold font-typewriter text-[#1f1c18] break-words">
               Masa Şefi ({hostName}) Olay Yeri Brifingini Okuyor...
             </h2>
             <p className="text-xs sm:text-sm text-[#4a443c] max-w-md mx-auto leading-relaxed">

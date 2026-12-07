@@ -134,17 +134,17 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       
       {/* 1. MASA OYUNU SONUCU: ÇOĞUNLUK OYU İLE KAZANMA / KAYBETME BANNERI */}
       {tableVerdict.isWon ? (
-        <div className="bg-[#f0f7f2] border-2 border-[#276749] rounded-sm p-6 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
-          <div className="absolute top-4 right-4 sm:top-6 sm:right-6 border-2 border-[#276749] text-[#276749] font-typewriter font-black text-xs sm:text-sm px-3 py-1 rotate-3 uppercase tracking-widest pointer-events-none opacity-85">
+        <div className="bg-[#f0f7f2] border-2 border-[#276749] rounded-sm p-5 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
+          <div className="inline-block mb-3 sm:mb-0 sm:absolute sm:top-6 sm:right-6 border-2 border-[#276749] text-[#276749] font-typewriter font-black text-xs sm:text-sm px-3 py-1 rotate-3 uppercase tracking-widest pointer-events-none opacity-85 max-w-full">
             MASA KAZANDI · VAKA ÇÖZÜLDÜ
           </div>
 
-          <div className="flex items-center gap-2 text-[#276749] text-xs font-typewriter uppercase tracking-wider mb-2">
-            <Trophy className="w-5 h-5 text-[#276749]" />
+          <div className="flex items-center gap-2 text-[#276749] text-xs font-typewriter uppercase tracking-wider mb-2 sm:pr-64">
+            <Trophy className="w-5 h-5 text-[#276749] shrink-0" />
             <span>ORTAK MASA KARARI: BAŞARILI SORUŞTURMA</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-cinzel font-black text-[#1f1c18]">
+          <h2 className="text-2xl sm:text-3xl font-cinzel font-black text-[#1f1c18] break-words">
             Tebrikler Dedektifler! Masa Oyunu Kazandı!
           </h2>
 
@@ -155,7 +155,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
 
           <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-typewriter">
             <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#276749]/40 rounded-sm text-[#276749] flex items-center gap-2">
-              <Check className="w-4 h-4" />
+              <Check className="w-4 h-4 shrink-0" />
               <span>Gerçek Katil: <strong>{solution.culpritName}</strong></span>
             </div>
             <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#c8bfae] rounded-sm text-[#4a443c]">
@@ -164,17 +164,17 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-[#fdf2f2] border-2 border-[#8b1e1e] rounded-sm p-6 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
-          <div className="absolute top-4 right-4 sm:top-6 sm:right-6 border-2 border-[#8b1e1e] text-[#8b1e1e] font-typewriter font-black text-xs sm:text-sm px-3 py-1 -rotate-3 uppercase tracking-widest pointer-events-none opacity-85">
+        <div className="bg-[#fdf2f2] border-2 border-[#8b1e1e] rounded-sm p-5 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
+          <div className="inline-block mb-3 sm:mb-0 sm:absolute sm:top-6 sm:right-6 border-2 border-[#8b1e1e] text-[#8b1e1e] font-typewriter font-black text-xs sm:text-sm px-3 py-1 -rotate-3 uppercase tracking-widest pointer-events-none opacity-85 max-w-full">
             MASA KAYBETTİ · KATİL KAÇTI
           </div>
 
-          <div className="flex items-center gap-2 text-[#8b1e1e] text-xs font-typewriter uppercase tracking-wider mb-2">
-            <AlertOctagon className="w-5 h-5 text-[#8b1e1e]" />
+          <div className="flex items-center gap-2 text-[#8b1e1e] text-xs font-typewriter uppercase tracking-wider mb-2 sm:pr-64">
+            <AlertOctagon className="w-5 h-5 text-[#8b1e1e] shrink-0" />
             <span>ORTAK MASA KARARI: YANILGI</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-cinzel font-black text-[#1f1c18]">
+          <h2 className="text-2xl sm:text-3xl font-cinzel font-black text-[#1f1c18] break-words">
             Vaka Çözülemedi! Masa Çoğunluğu Yanıldı.
           </h2>
 
@@ -185,11 +185,11 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
 
           <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-typewriter">
             <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#8b1e1e]/40 rounded-sm text-[#8b1e1e] flex items-center gap-2">
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 shrink-0" />
               <span>Masanın Tercihi: <strong>{majoritySuspect?.name || 'Belirsiz'}</strong></span>
             </div>
             <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#276749]/40 rounded-sm text-[#276749] flex items-center gap-2">
-              <Check className="w-4 h-4" />
+              <Check className="w-4 h-4 shrink-0" />
               <span>Asıl Katil: <strong>{solution.culpritName}</strong></span>
             </div>
           </div>
@@ -197,9 +197,9 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       )}
 
       {/* 2. ZARF 4: RESMİ ÇÖZÜM DOSYASI */}
-      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm shadow-[0_2px_12px_rgba(31,28,24,0.07)] p-6 sm:p-7 space-y-4">
+      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm shadow-[0_2px_12px_rgba(31,28,24,0.07)] p-5 sm:p-7 space-y-4">
         <div className="flex items-center gap-2 text-[#1f1c18] text-xs font-typewriter uppercase tracking-wider">
-          <ShieldCheck className="w-4 h-4" />
+          <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>ZARF 4: ADLİ MAHKEME DOSYASI VE ÇÖZÜM REKONSTRÜKSİYONU</span>
         </div>
 
@@ -234,15 +234,15 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       </div>
 
       {/* 3. DEDEKTİF PERFORMANS KARNELERİ (BİREYSEL BAŞARI PUANLARI) */}
-      <div className="bg-[#fffdf8] border border-[#c8bfae] rounded-sm p-6 shadow-[0_2px_12px_rgba(31,28,24,0.07)]">
+      <div className="bg-[#fffdf8] border border-[#c8bfae] rounded-sm p-4 sm:p-6 shadow-[0_2px_12px_rgba(31,28,24,0.07)]">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#c8bfae]">
-          <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-[#1f1c18]" />
-            <h3 className="font-cinzel text-lg sm:text-xl font-bold text-[#1f1c18]">
+          <div className="flex items-center gap-2 min-w-0">
+            <Award className="w-5 h-5 text-[#1f1c18] shrink-0" />
+            <h3 className="font-cinzel text-lg sm:text-xl font-bold text-[#1f1c18] break-words">
               Bireysel Dedektif Karneleri & Sınav Puanları
             </h3>
           </div>
-          <span className="text-xs text-[#575046] font-typewriter">
+          <span className="text-[11px] sm:text-xs text-[#575046] font-typewriter break-words leading-relaxed min-w-0">
             TEST SORULARI (40P) + ŞÜPHELİ (30P) + MOTİF (15P) + KANIT (15P)
           </span>
         </div>
@@ -284,12 +284,12 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
                 className="bg-[#faf6ed] border border-[#c8bfae] rounded-sm p-4 flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-center justify-between pb-2 border-b border-[#c8bfae]">
-                    <div>
-                      <h4 className="font-bold text-sm text-[#1f1c18]">{player.name}</h4>
-                      <p className="text-[11px] text-[#575046]">{player.role.toUpperCase()}</p>
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#c8bfae]">
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-sm text-[#1f1c18] break-words">{player.name}</h4>
+                      <p className="text-[11px] text-[#575046] break-words">{player.role.toUpperCase()}</p>
                     </div>
-                    <span className="text-2xl">{scoreData.badge}</span>
+                    <span className="text-2xl shrink-0">{scoreData.badge}</span>
                   </div>
 
                   {/* Score Number */}
@@ -305,48 +305,48 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
 
                   {/* Breakdown checklist */}
                   <div className="space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[#575046]">Soruşturma Testi:</span>
                       <span className="text-[#276749] font-typewriter font-bold">
                         {scoreData.quizScore} / 40 Puan
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[#575046]">Katil Tespiti:</span>
                       {isSuspectCorrect ? (
                         <span className="text-[#276749] flex items-center gap-1 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Doğru (+30)
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Doğru (+30)
                         </span>
                       ) : (
                         <span className="text-[#8b1e1e] flex items-center gap-1 font-medium">
-                          <XCircle className="w-3.5 h-3.5" /> Hatalı (0)
+                          <XCircle className="w-3.5 h-3.5 shrink-0" /> Hatalı (0)
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[#575046]">Motif Analizi:</span>
                       {isMotiveCorrect ? (
                         <span className="text-[#276749] flex items-center gap-1 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Doğru (+15)
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Doğru (+15)
                         </span>
                       ) : (
                         <span className="text-[#8b1e1e] flex items-center gap-1 font-medium">
-                          <XCircle className="w-3.5 h-3.5" /> Hatalı (0)
+                          <XCircle className="w-3.5 h-3.5 shrink-0" /> Hatalı (0)
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[#575046]">Kilit Kanıt:</span>
                       {isEvidenceCorrect ? (
                         <span className="text-[#276749] flex items-center gap-1 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Doğru (+15)
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Doğru (+15)
                         </span>
                       ) : (
                         <span className="text-[#8b1e1e] flex items-center gap-1 font-medium">
-                          <XCircle className="w-3.5 h-3.5" /> Hatalı (0)
+                          <XCircle className="w-3.5 h-3.5 shrink-0" /> Hatalı (0)
                         </span>
                       )}
                     </div>
@@ -360,10 +360,10 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
 
       {/* 4. OLAYIN ADIM ADIM KRONOLOJİSİ */}
       {solution.fullChronology && solution.fullChronology.length > 0 && (
-        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-6">
+        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-6">
           <h3 className="font-cinzel text-base sm:text-lg font-bold text-[#1f1c18] mb-4 flex items-center gap-2">
-            <FileText className="w-5 h-5 text-[#276749]" />
-            Cinayetin / Sabotajın Adım Adım Kronolojisi (Adli Rekonstrüksiyon)
+            <FileText className="w-5 h-5 text-[#276749] shrink-0" />
+            <span>Cinayetin / Sabotajın Adım Adım Kronolojisi (Adli Rekonstrüksiyon)</span>
           </h3>
 
           <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#c8bfae]">
@@ -371,13 +371,13 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
               <div key={idx} className="relative">
                 <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-[#276749] border-2 border-[#276749]" />
                 <div className="p-3 bg-[#faf6ed] border border-[#c8bfae] rounded-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#276749] font-typewriter">{item.time}</span>
-                    <span className="text-[10px] bg-[#d6cdbc] px-2 py-0.5 rounded text-[#4a443c]">
+                  <div className="flex flex-wrap items-start justify-between gap-1.5">
+                    <span className="text-xs font-bold text-[#276749] font-typewriter shrink-0">{item.time}</span>
+                    <span className="text-[10px] bg-[#d6cdbc] px-2 py-0.5 rounded text-[#4a443c] break-words max-w-full">
                       Kanıt: {item.proof}
                     </span>
                   </div>
-                  <p className="text-xs text-[#4a443c] mt-1 leading-relaxed">
+                  <p className="text-xs text-[#4a443c] mt-1.5 leading-relaxed break-words">
                     {item.action}
                   </p>
                 </div>
@@ -389,28 +389,28 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
 
       {/* 5. KATİLİN GİZLİ İTİRAF MEKTUBU & ADLİ İTİRAF ZAPTI */}
       {(solution.confessionLetter || solution.confessionAudioTranscript) && (
-        <div className="bg-gradient-to-b from-[#fffdf8] via-[#faf6ed] to-[#fffdf8] border-2 border-[#8b1e1e] rounded-sm p-6 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden space-y-4">
+        <div className="bg-gradient-to-b from-[#fffdf8] via-[#faf6ed] to-[#fffdf8] border-2 border-[#8b1e1e] rounded-sm p-4 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#8b1e1e]">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-sm bg-[#8b1e1e] border border-[#8b1e1e] flex items-center justify-center text-[#faf6ed] shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] font-typewriter font-bold tracking-widest text-[#8b1e1e] uppercase block">
                   ADLİ EMANET KASASI · RESMİ DELİL #İTR-FINAL
                 </span>
-                <h3 className="font-cinzel text-lg sm:text-xl font-bold text-[#276749]">
+                <h3 className="font-cinzel text-lg sm:text-xl font-bold text-[#276749] break-words">
                   Katilin Gizli İtiraf Mektubu & Suçun İtirafı
                 </h3>
               </div>
             </div>
-            <span className="text-[11px] font-typewriter px-3 py-1 rounded-sm bg-[#8b1e1e] border border-[#8b1e1e] text-[#faf6ed] font-bold">
+            <span className="text-[11px] font-typewriter px-3 py-1 rounded-sm bg-[#8b1e1e] border border-[#8b1e1e] text-[#faf6ed] font-bold break-words max-w-full">
               FAİL: {solution.culpritName.toUpperCase()}
             </span>
           </div>
 
           {solution.confessionLetter && (
-            <div className="p-5 sm:p-6 bg-[#fffdf8] rounded-sm border border-[#8b1e1e] font-typewriter text-xs sm:text-sm text-[#4a443c] whitespace-pre-line leading-relaxed relative">
+            <div className="p-4 sm:p-6 bg-[#fffdf8] rounded-sm border border-[#8b1e1e] font-typewriter text-xs sm:text-sm text-[#4a443c] whitespace-pre-line leading-relaxed relative break-words">
               <span className="text-[#8b1e1e] font-bold block mb-2 font-cinzel text-xs uppercase tracking-wider">
                 [OYLAMA SONRASI AÇILAN GİZLİ İTİRAF BELGESİ]
               </span>
@@ -419,7 +419,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
           )}
 
           {solution.confessionAudioTranscript && !solution.confessionLetter && (
-            <div className="p-4 bg-[#fffdf8] border border-[#8b1e1e] rounded-sm font-typewriter text-xs text-[#4a443c] whitespace-pre-line leading-relaxed">
+            <div className="p-4 bg-[#fffdf8] border border-[#8b1e1e] rounded-sm font-typewriter text-xs text-[#4a443c] whitespace-pre-line leading-relaxed break-words">
               {solution.confessionAudioTranscript}
             </div>
           )}
@@ -427,15 +427,15 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       )}
 
       {/* 6. VAKA PUANLAMA (5 YILDIZ DERECELENDİRME) */}
-      <div className="bg-[#fffdf8] border border-[#c8bfae] rounded-sm p-6 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
-        <div className="flex items-center justify-between pb-3 border-b border-[#c8bfae]">
-          <div className="flex items-center gap-2">
-            <Star className="w-5 h-5 text-[#1f1c18] fill-current" />
+      <div className="bg-[#fffdf8] border border-[#c8bfae] rounded-sm p-4 sm:p-6 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#c8bfae]">
+          <div className="flex items-center gap-2 min-w-0">
+            <Star className="w-5 h-5 text-[#1f1c18] fill-current shrink-0" />
             <h3 className="font-cinzel text-base sm:text-lg font-bold text-[#1f1c18]">
               Bu Soruşturma Dosyasına Puan Verin
             </h3>
           </div>
-          <span className="text-xs text-[#575046] font-typewriter">
+          <span className="text-xs text-[#575046] font-typewriter shrink-0">
             5 ÜZERİNDEN DERECELEME
           </span>
         </div>
@@ -457,7 +457,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
                 &quot;{scenario.title}&quot; kurgusu, ipucu dengesi ve gizem örgüsü nasıldı?
               </p>
               
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {[1, 2, 3, 4, 5].map((starVal) => {
                   const isHovered = hoverStars !== null && hoverStars >= starVal;
                   const isSelected = selectedStars >= starVal;
@@ -485,7 +485,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
                     </button>
                   );
                 })}
-                <span className="ml-3 text-sm font-typewriter font-bold text-[#276749]">
+                <span className="ml-1 sm:ml-3 text-xs sm:text-sm font-typewriter font-bold text-[#276749] whitespace-nowrap">
                   {hoverStars !== null ? hoverStars : selectedStars} / 5 Yıldız
                 </span>
               </div>
@@ -504,17 +504,17 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-[#7c7265]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="text-[11px] text-[#7c7265] min-w-0 break-words">
                 Puanlayan: <strong className="text-[#1f1c18]">{currentUser?.displayName || players[0]?.name || 'Dedektif'}</strong>
               </span>
 
               <button
                 type="submit"
                 disabled={isSubmittingRating}
-                className="py-2.5 px-5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] font-bold rounded-sm text-xs transition-all shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto justify-center py-2.5 px-5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] font-bold rounded-sm text-xs transition-all shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send className="w-3.5 h-3.5 shrink-0" />
                 <span>{isSubmittingRating ? 'Gönderiliyor...' : 'Puanı Kaydet'}</span>
               </button>
             </div>
@@ -523,16 +523,16 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+      <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-4">
         <button
           type="button"
           onClick={() => {
             soundManager.playKeyClick();
             onRestartGame();
           }}
-          className="flex items-center gap-2 px-6 py-2.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] rounded-sm text-xs font-semibold transition-colors cursor-pointer"
+          className="w-full sm:w-auto justify-center flex items-center gap-2 px-6 py-2.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] rounded-sm text-xs font-semibold transition-colors cursor-pointer"
         >
-          <RotateCcw className="w-4 h-4" />
+          <RotateCcw className="w-4 h-4 shrink-0" />
           Bu Vakayı Tekrar Oyna
         </button>
 
@@ -542,7 +542,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
             soundManager.playKeyClick();
             onBackToLobby();
           }}
-          className="px-6 py-2.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] font-bold rounded-sm text-xs transition-all shadow-lg cursor-pointer"
+          className="w-full sm:w-auto justify-center px-6 py-2.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] font-bold rounded-sm text-xs transition-all shadow-lg cursor-pointer text-center"
         >
           Lobiye Dön & Yeni Vaka Seç
         </button>
