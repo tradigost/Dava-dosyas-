@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { CaseScenario, getScenarioTotalEnvelopes } from '../types';
 import { ROLES } from '../data/cases';
 import { canStartScenario } from '../utils/gameRules';
+import { CompletedCasesMap, loadCompletedCases } from '../utils/caseProgress';
 import { soundManager } from '../utils/audioEffects';
 import {
   DetectiveProfile,
@@ -78,6 +79,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [purchasedIds, setPurchasedIds] = useState<string[]>(() => loadLocalPurchasedCases());
   const [downloadedIds, setDownloadedIds] = useState<string[]>(() => getDownloadedCaseIds());
   const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
+  const [completedCases, setCompletedCases] = useState<CompletedCasesMap>(() => loadCompletedCases());
+
+  useEffect(() => {
+    setCompletedCases(loadCompletedCases());
+  }, [scenarios]);
 
   useEffect(() => {
     scenarios.forEach(async (sc) => {
@@ -93,6 +99,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const selectedScenario = scenarios.find((s) => s.id === selectedScenarioId) || scenarios[0];
   const canStart = canStartScenario(playerCount, selectedScenario);
+  const solvedCount = scenarios.filter((sc) => completedCases[sc.id]?.solved).length;
 
   const roleAssignmentKeys = ['forensics', 'cryptology', 'profiler', 'field', 'ballistics', 'archive'] as const;
 
@@ -257,7 +264,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               01 · DAVA DOSYASI
             </h2>
             <span className="text-[11px] font-typewriter text-[#7c7265]">
-              {scenarios.length} dosya
+              {solvedCount > 0
+                ? `${solvedCount}/${scenarios.length} çözüldü · ${scenarios.length} dosya`
+                : `${scenarios.length} dosya`}
             </span>
           </div>
 
@@ -273,6 +282,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               const scenarioCheck = canStartScenario(playerCount, scenario);
               const isLocked = !scenarioCheck.allowed;
               const stats = ratingsMap[scenario.id] || { average: 4.9, count: 12 };
+              const progress = completedCases[scenario.id];
 
               return (
                 <div
@@ -291,6 +301,17 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       </h3>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {progress && (
+                        progress.solved ? (
+                          <span className="border border-[#276749] bg-[#f0f7f2] text-[#276749] px-1.5 py-0.5 text-[10px] font-typewriter font-bold uppercase tracking-wider rounded-sm">
+                            ÇÖZÜLDÜ · {progress.bestScore}/100
+                          </span>
+                        ) : (
+                          <span className="border border-[#c8bfae] bg-[#ebe5d8] text-[#575046] px-1.5 py-0.5 text-[10px] font-typewriter uppercase tracking-wider rounded-sm">
+                            DENENDİ · {progress.bestScore}/100
+                          </span>
+                        )
+                      )}
                       {isPaidScenario(scenario) ? (
                         hasCaseAccess(scenario, purchasedIds) ? (
                           <span className="border border-[#276749] text-[#276749] px-1.5 py-0.5 text-[10px] font-typewriter uppercase tracking-wider rounded-sm">

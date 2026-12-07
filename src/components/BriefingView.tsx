@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
-import { CaseScenario, Player } from '../types';
+import React, { useEffect, useState } from 'react';
+import { CaseScenario, Player, Suspect } from '../types';
 import { soundManager } from '../utils/audioEffects';
 import { Play } from 'lucide-react';
 
@@ -15,6 +15,82 @@ interface BriefingViewProps {
   firstInspector: Player;
   onFinishBriefing: () => void;
 }
+
+function getSuspectInitials(suspect: Suspect): string {
+  if (suspect.photoPlaceholder?.initials) {
+    return suspect.photoPlaceholder.initials;
+  }
+  const parts = suspect.name.trim().split(/\s+/);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
+}
+
+const BriefingSuspectAvatar: React.FC<{ suspect: Suspect }> = ({ suspect }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [suspect.photoUrl]);
+
+  if (suspect.photoUrl && !imgFailed) {
+    return (
+      <img
+        src={suspect.photoUrl}
+        alt={suspect.name}
+        onError={() => setImgFailed(true)}
+        className="w-10 h-10 rounded-sm object-cover border border-[#c8bfae] shrink-0 bg-[#ebe5d8]"
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`w-10 h-10 rounded-sm border border-[#c8bfae] font-typewriter font-bold text-xs flex items-center justify-center shrink-0 ${
+        suspect.photoPlaceholder?.silhouetteStyle || 'bg-[#ebe5d8] text-[#1f1c18]'
+      }`}
+      aria-hidden="true"
+    >
+      {getSuspectInitials(suspect)}
+    </div>
+  );
+};
+
+const BriefingSuspectsGrid: React.FC<{ suspects: Suspect[] }> = ({ suspects }) => {
+  if (!suspects || suspects.length === 0) return null;
+
+  return (
+    <div className="bg-[#faf6ed] border border-[#d6cdbc] rounded-sm p-4 sm:p-5 space-y-3 text-left">
+      <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-[#c8bfae] pb-2">
+        <h3 className="text-[11px] font-typewriter uppercase tracking-[0.16em] text-[#1f1c18] font-bold">
+          Dosyadaki Şüpheliler
+        </h3>
+        <span className="text-[11px] font-typewriter text-[#7c7265]">
+          {suspects.length} şüpheli
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {suspects.map((suspect) => (
+          <div
+            key={suspect.id}
+            className="flex items-center gap-2.5 bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-2.5 min-w-0"
+          >
+            <BriefingSuspectAvatar suspect={suspect} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-[#1f1c18] break-words leading-snug">
+                {suspect.name}
+              </p>
+              <p className="text-[11px] text-[#575046] break-words leading-snug mt-0.5">
+                {suspect.title}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 export const BriefingView: React.FC<BriefingViewProps> = ({
   scenario,
@@ -78,6 +154,9 @@ export const BriefingView: React.FC<BriefingViewProps> = ({
             </div>
           </div>
 
+          {/* Suspect Cast Grid */}
+          <BriefingSuspectsGrid suspects={scenario.suspects} />
+
           {/* Transition Button */}
           <div className="pt-2">
             <button
@@ -117,6 +196,9 @@ export const BriefingView: React.FC<BriefingViewProps> = ({
               Lütfen masa şefinizin sesli anlatımını dinleyin. Olayın genel tablosu dinlendikten sonra 1. Zarf ilgili uzmanın telefonunda açılacaktır.
             </p>
           </div>
+
+          {/* Suspect Cast Grid for Guests */}
+          <BriefingSuspectsGrid suspects={scenario.suspects} />
 
         </div>
       )}

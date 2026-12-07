@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CaseScenario, Player, AccusationSubmission } from '../types';
 import { calculateDetectiveScore, evaluateTableVerdict } from '../utils/gameRules';
+import { buildShareableVerdictText, recordCompletedCase } from '../utils/caseProgress';
 import { soundManager } from '../utils/audioEffects';
 import { 
   DetectiveProfile, 
@@ -23,11 +24,48 @@ import {
   Star,
   Send,
   Trophy,
-  Users2,
-  FileCheck,
   Check,
-  X
+  X,
+  Share2
 } from 'lucide-react';
+
+function computePlayerScore(
+  sub: AccusationSubmission | undefined,
+  scenario: CaseScenario,
+  gateAttempts: number
+) {
+  const isSuspectCorrect = sub?.suspectId === scenario.solution.culpritId;
+  const isMotiveCorrect = sub?.motiveId === 'motive-solution';
+  const isEvidenceCorrect = sub?.evidenceId === 'evidence-solution';
+  const gateEntries = scenario.gates ? Object.entries(scenario.gates) : [];
+  let quizCorrectCount = 0;
+
+  if (sub?.quizAnswers && gateEntries.length > 0) {
+    gateEntries.forEach(([envNumStr, gate]) => {
+      const selectedOptionId = sub.quizAnswers?.[Number(envNumStr)];
+      if (gate.options.some((opt) => opt.id === selectedOptionId && opt.isCorrect)) {
+        quizCorrectCount++;
+      }
+    });
+  }
+
+  const scoreData = calculateDetectiveScore({
+    correctSuspectSelected: isSuspectCorrect,
+    correctMotiveSelected: isMotiveCorrect,
+    correctEvidenceSelected: isEvidenceCorrect,
+    quizCorrectCount,
+    quizTotalCount: gateEntries.length,
+    gateAttempts,
+  });
+
+  return {
+    isSuspectCorrect,
+    isMotiveCorrect,
+    isEvidenceCorrect,
+    scoreData,
+    displayScore: sub?.individualScore !== undefined ? sub.individualScore : scoreData.totalScore,
+  };
+}
 
 interface CaseResolutionProps {
   scenario: CaseScenario;
@@ -55,6 +93,8 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
   const [commentText, setCommentText] = useState<string>('');
   const [isSubmittingRating, setIsSubmittingRating] = useState<boolean>(false);
   const [hasRated, setHasRated] = useState<boolean>(false);
+  const [shareCopied, setShareCopied] = useState<boolean>(false);
+  const shareResetTimerRef = useRef<number | null>(null);
 
   // Evaluate collective table verdict
   const votesList = Object.values(submissions).map((s) => ({
@@ -63,45 +103,164 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
   const tableVerdict = evaluateTableVerdict(votesList, solution.culpritId);
   const majoritySuspect = scenario.suspects.find((s) => s.id === tableVerdict.majoritySuspectId);
   const hasRecordedRankRef = useRef<string | null>(null);
+  const hasRecordedLocalProgressRef = useRef<string | null>(null);
+
+  const primarySubmission =
+    (currentUser
+      ? submissions[currentUser.uid] ||
+        Object.values(submissions).find((s) => s.playerName === currentUser.displayName)
+      : undefined) ||
+    submissions[players[0]?.id || ''] ||
+    Object.values(submissions)[0];
+
+  const primaryEvaluation = computePlayerScore(primarySubmission, scenario, gateAttempts);
+
+  useEffect(() => {
+    return () => {
+      if (shareResetTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(shareResetTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (hasRecordedLocalProgressRef.current === scenario.id) return;
+    hasRecordedLocalProgressRef.current = scenario.id;
+
+    recordCompletedCase({
+      scenarioId: scenario.id,
+      score: primaryEvaluation.displayScore,
+      solved: tableVerdict.isWon || primaryEvaluation.isSuspectCorrect,
+      rankTitle: primaryEvaluation.scoreData.rankTitle,
+    });
+  }, [
+    scenario.id,
+    primaryEvaluation.displayScore,
+    primaryEvaluation.isSuspectCorrect,
+    primaryEvaluation.scoreData.rankTitle,
+    tableVerdict.isWon,
+  ]);
 
   useEffect(() => {
     if (!currentUser || currentUser.isGuest) return;
     if (hasRecordedRankRef.current === scenario.id) return;
     hasRecordedRankRef.current = scenario.id;
 
-    const mySub =
-      submissions[currentUser.uid] ||
-      Object.values(submissions).find((s) => s.playerName === currentUser.displayName) ||
-      submissions[players[0]?.id || ''];
-    const isSuspectCorrect = mySub?.suspectId === solution.culpritId;
-    const isMotiveCorrect = mySub?.motiveId === 'motive-solution';
-    const isEvidenceCorrect = mySub?.evidenceId === 'evidence-solution';
-    const gateEntries = Object.entries(scenario.gates || {});
-    let quizCorrectCount = 0;
-    if (mySub?.quizAnswers) {
-      gateEntries.forEach(([envNumStr, gate]) => {
-        const selectedOptionId = mySub.quizAnswers?.[Number(envNumStr)];
-        if (gate.options.some((opt) => opt.id === selectedOptionId && opt.isCorrect)) {
-          quizCorrectCount++;
-        }
-      });
-    }
-    const myScore = calculateDetectiveScore({
-      correctSuspectSelected: isSuspectCorrect,
-      correctMotiveSelected: isMotiveCorrect,
-      correctEvidenceSelected: isEvidenceCorrect,
-      quizCorrectCount,
-      quizTotalCount: gateEntries.length,
-      gateAttempts,
-    });
-
     recordDetectiveMatchResult(currentUser, {
       caseId: scenario.id,
-      score: myScore.totalScore,
-      rankTitle: myScore.rankTitle,
-      solved: tableVerdict.isWon || isSuspectCorrect,
+      score: primaryEvaluation.scoreData.totalScore,
+      rankTitle: primaryEvaluation.scoreData.rankTitle,
+      solved: tableVerdict.isWon || primaryEvaluation.isSuspectCorrect,
     });
-  }, [currentUser, scenario, submissions, players, gateAttempts, solution, tableVerdict.isWon]);
+  }, [
+    currentUser,
+    scenario.id,
+    primaryEvaluation.isSuspectCorrect,
+    primaryEvaluation.scoreData.totalScore,
+    primaryEvaluation.scoreData.rankTitle,
+    tableVerdict.isWon,
+  ]);
+
+  const handleShareVerdict = async () => {
+    soundManager.playKeyClick();
+    const shareUrl =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : undefined;
+    const shareText = buildShareableVerdictText({
+      scenarioTitle: scenario.title,
+      won: tableVerdict.isWon,
+      score: primaryEvaluation.displayScore,
+      rankTitle: primaryEvaluation.scoreData.rankTitle,
+      majorityPercentage: tableVerdict.percentage,
+      shareUrl,
+    });
+
+    const isMobileDevice =
+      typeof navigator !== 'undefined' &&
+      (/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || '') ||
+        (typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(pointer: coarse)').matches));
+
+    if (isMobileDevice && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: scenario.title,
+          text: shareText,
+          ...(shareUrl ? { url: shareUrl } : {}),
+        });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    let copied = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = shareText;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      soundManager.playSuccessSound();
+      setShareCopied(true);
+      if (shareResetTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(shareResetTimerRef.current);
+      }
+      if (typeof window !== 'undefined') {
+        shareResetTimerRef.current = window.setTimeout(() => {
+          setShareCopied(false);
+        }, 2500);
+      }
+    }
+  };
+
+  const renderShareButton = (fullWidthOnMobile: boolean) => (
+    <button
+      type="button"
+      onClick={handleShareVerdict}
+      className={`${fullWidthOnMobile ? 'w-full sm:w-auto justify-center px-6 py-2.5' : 'px-3.5 py-1.5'} rounded-sm border text-xs font-typewriter font-bold transition-colors inline-flex items-center gap-2 cursor-pointer ${
+        shareCopied
+          ? 'bg-[#276749] border-[#1e4e38] text-[#faf6ed]'
+          : 'bg-[#fffdf8] border-[#1f1c18] text-[#1f1c18] hover:bg-[#ebe5d8]'
+      }`}
+    >
+      {shareCopied ? (
+        <>
+          <Check className="w-4 h-4 shrink-0" />
+          <span>Sonuç panoya kopyalandı ✓</span>
+        </>
+      ) : (
+        <>
+          <Share2 className="w-4 h-4 shrink-0" />
+          <span>Sonucu Paylaş</span>
+        </>
+      )}
+    </button>
+  );
 
   const handleRateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,14 +312,17 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
             doğru şüpheliyi (<strong>{solution.culpritName}</strong>) suçlayarak gerçeği ortaya çıkardı. Sahte ipuçları ve yanıltıcı husumetler sizi yanıltamadı!
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-typewriter">
-            <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#276749]/40 rounded-sm text-[#276749] flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>Gerçek Katil: <strong>{solution.culpritName}</strong></span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs font-typewriter">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#276749]/40 rounded-sm text-[#276749] flex items-center gap-2">
+                <Check className="w-4 h-4 shrink-0" />
+                <span>Gerçek Katil: <strong>{solution.culpritName}</strong></span>
+              </div>
+              <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#c8bfae] rounded-sm text-[#4a443c]">
+                Çoğunluk Oy Oranı: %{tableVerdict.percentage}
+              </div>
             </div>
-            <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#c8bfae] rounded-sm text-[#4a443c]">
-              Çoğunluk Oy Oranı: %{tableVerdict.percentage}
-            </div>
+            {renderShareButton(false)}
           </div>
         </div>
       ) : (
@@ -183,15 +345,18 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
             Ancak bu şüpheler aradaki kişisel husumetlerin ve yanıltıcı ipuçlarının birer tuzağıydı! Gerçek suçlu <strong>{solution.culpritName}</strong> delillerin arasından sıyrılarak cezasız kaldı.
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-typewriter">
-            <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#8b1e1e]/40 rounded-sm text-[#8b1e1e] flex items-center gap-2">
-              <X className="w-4 h-4 shrink-0" />
-              <span>Masanın Tercihi: <strong>{majoritySuspect?.name || 'Belirsiz'}</strong></span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs font-typewriter">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#8b1e1e]/40 rounded-sm text-[#8b1e1e] flex items-center gap-2">
+                <X className="w-4 h-4 shrink-0" />
+                <span>Masanın Tercihi: <strong>{majoritySuspect?.name || 'Belirsiz'}</strong></span>
+              </div>
+              <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#276749]/40 rounded-sm text-[#276749] flex items-center gap-2">
+                <Check className="w-4 h-4 shrink-0" />
+                <span>Asıl Katil: <strong>{solution.culpritName}</strong></span>
+              </div>
             </div>
-            <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#276749]/40 rounded-sm text-[#276749] flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>Asıl Katil: <strong>{solution.culpritName}</strong></span>
-            </div>
+            {renderShareButton(false)}
           </div>
         </div>
       )}
@@ -250,33 +415,13 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
         <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
           {players.map((player) => {
             const sub = submissions[player.id];
-            const isSuspectCorrect = sub?.suspectId === solution.culpritId;
-            const isMotiveCorrect = sub?.motiveId === 'motive-solution';
-            const isEvidenceCorrect = sub?.evidenceId === 'evidence-solution';
-
-            // Count quiz answers if any
-            let quizCorrectCount = 0;
-            const gateEntries = scenario.gates ? Object.entries(scenario.gates) : [];
-            if (sub?.quizAnswers && gateEntries.length > 0) {
-              gateEntries.forEach(([envNumStr, gate]) => {
-                const selectedOptionId = sub.quizAnswers?.[Number(envNumStr)];
-                const isCorrect = gate.options.some((opt) => opt.id === selectedOptionId && opt.isCorrect);
-                if (isCorrect) {
-                  quizCorrectCount++;
-                }
-              });
-            }
-
-            const scoreData = calculateDetectiveScore({
-              correctSuspectSelected: isSuspectCorrect,
-              correctMotiveSelected: isMotiveCorrect,
-              correctEvidenceSelected: isEvidenceCorrect,
-              quizCorrectCount,
-              quizTotalCount: gateEntries.length,
-              gateAttempts,
-            });
-
-            const displayScore = sub?.individualScore !== undefined ? sub.individualScore : scoreData.totalScore;
+            const {
+              isSuspectCorrect,
+              isMotiveCorrect,
+              isEvidenceCorrect,
+              scoreData,
+              displayScore,
+            } = computePlayerScore(sub, scenario, gateAttempts);
 
             return (
               <div
@@ -524,6 +669,8 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
 
       {/* Action Buttons */}
       <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-4">
+        {renderShareButton(true)}
+
         <button
           type="button"
           onClick={() => {

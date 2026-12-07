@@ -7,6 +7,13 @@ import React, { useState, useEffect } from 'react';
 import { Player, Suspect, AccusationSubmission, CaseScenario } from '../types';
 import { soundManager } from '../utils/audioEffects';
 import { evaluateVotesConsensus, evaluateTableVerdict } from '../utils/gameRules';
+import {
+  NOTES_UPDATED_EVENT,
+  ScenarioNotes,
+  SuspectNoteStatus,
+  getNoteEntry,
+  loadScenarioNotes,
+} from '../utils/suspectNotes';
 import { 
   Gavel, 
   CheckCircle, 
@@ -15,9 +22,26 @@ import {
   Flame, 
   Users2,
   FileCheck,
-  AlertTriangle,
-  RotateCcw
+  AlertTriangle
 } from 'lucide-react';
+
+const NOTE_STATUS_META: Record<
+  Exclude<SuspectNoteStatus, 'neutral'>,
+  { label: string; pillClass: string }
+> = {
+  suspect: {
+    label: 'Şüpheli',
+    pillClass: 'bg-[#f5ebd6] text-[#6b3e11] border border-[#b7791f]/50',
+  },
+  contradiction: {
+    label: 'Çelişki',
+    pillClass: 'bg-[#8b1e1e] text-[#faf6ed] border border-[#701616]',
+  },
+  cleared: {
+    label: 'Temiz',
+    pillClass: 'bg-[#f0f7f2] text-[#276749] border border-[#276749]/45',
+  },
+};
 
 interface AccusationPhaseProps {
   scenario?: CaseScenario;
@@ -54,6 +78,35 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
     currentSub?.quizAnswers || {}
   );
   const [validationWarning, setValidationWarning] = useState<string | null>(null);
+  const [scenarioNotes, setScenarioNotes] = useState<ScenarioNotes>(() =>
+    scenario?.id ? loadScenarioNotes(scenario.id) : {}
+  );
+  const [failedPhotoIds, setFailedPhotoIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!scenario?.id) {
+      setScenarioNotes({});
+      return;
+    }
+
+    const syncNotes = () => {
+      setScenarioNotes(loadScenarioNotes(scenario.id));
+    };
+
+    syncNotes();
+
+    const handleNotesUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ scenarioId?: string }>).detail;
+      if (!detail?.scenarioId || detail.scenarioId === scenario.id) {
+        syncNotes();
+      }
+    };
+
+    window.addEventListener(NOTES_UPDATED_EVENT, handleNotesUpdated);
+    return () => {
+      window.removeEventListener(NOTES_UPDATED_EVENT, handleNotesUpdated);
+    };
+  }, [scenario?.id]);
 
   // 120s debate timer
   const [debateTimeLeft, setDebateTimeLeft] = useState<number>(120);
@@ -429,6 +482,15 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {suspects.map((suspect) => {
                 const isSelected = selectedSuspectId === suspect.id;
+                const noteEntry = getNoteEntry(scenarioNotes, suspect.id);
+                const noteText = noteEntry.text.trim();
+                const hasNoteStatus = noteEntry.status !== 'neutral';
+                const hasNote = hasNoteStatus || noteText.length > 0;
+                const statusMeta = hasNoteStatus
+                  ? NOTE_STATUS_META[noteEntry.status as Exclude<SuspectNoteStatus, 'neutral'>]
+                  : null;
+                const showPhoto = Boolean(suspect.photoUrl) && !failedPhotoIds[suspect.id];
+
                 return (
                   <button
                     key={suspect.id}
@@ -445,10 +507,13 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                     }`}
                   >
                     <div className="flex items-start gap-2.5">
-                      {suspect.photoUrl ? (
+                      {showPhoto ? (
                         <img
                           src={suspect.photoUrl}
                           alt={suspect.name}
+                          onError={() =>
+                            setFailedPhotoIds((prev) => ({ ...prev, [suspect.id]: true }))
+                          }
                           className="w-10 h-10 rounded-lg border border-[#c8bfae] object-cover shrink-0"
                         />
                       ) : (
@@ -461,6 +526,22 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                       <div className="min-w-0 flex-1">
                         <p className="font-bold text-xs break-words leading-snug">{suspect.name}</p>
                         <p className="text-[11px] text-[#4a443c] break-words leading-snug mt-0.5">{suspect.title}</p>
+                        {hasNote && (
+                          <div className="mt-1.5 space-y-1">
+                            {statusMeta && (
+                              <span
+                                className={`inline-block px-1.5 py-0.5 rounded-sm text-[9px] font-typewriter font-bold uppercase tracking-wide ${statusMeta.pillClass}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            )}
+                            {noteText.length > 0 && (
+                              <p className="text-[10px] font-typewriter text-[#575046] line-clamp-1">
+                                {noteText}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </button>
