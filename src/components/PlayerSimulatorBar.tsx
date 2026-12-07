@@ -45,12 +45,12 @@ export const PlayerSimulatorBar: React.FC<PlayerSimulatorBarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#faf6ed]/95 backdrop-blur border-b border-[#d6cdbc] shadow-md">
-      <div className="max-w-4xl mx-auto px-4 py-2 flex items-center justify-between gap-3">
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
         
         {/* Left: Detective Name & Role */}
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <div className="w-2 h-2 rounded-full bg-[#8b1e1e] shrink-0" />
-          <div className="truncate text-xs sm:text-sm">
+          <div className="truncate text-xs sm:text-sm min-w-0">
             <span className="font-bold text-[#1f1c18]">{activePlayer.name}</span>
             <span className="text-[#575046] mx-1.5 font-mono">·</span>
             <span className="text-[#575046] font-medium text-xs">
@@ -60,7 +60,7 @@ export const PlayerSimulatorBar: React.FC<PlayerSimulatorBarProps> = ({
         </div>
 
         {/* Right: Envelope Switcher & History Navigation Chips */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 max-w-[56vw] sm:max-w-none overflow-x-auto scrollbar-none py-0.5">
           {Array.from({ length: totalEnvelopes }).map((_, idx) => {
             const envNum = idx + 1;
             const isUnlocked = envNum <= maxUnlocked;
@@ -76,7 +76,7 @@ export const PlayerSimulatorBar: React.FC<PlayerSimulatorBarProps> = ({
                     onSelectEnvelope(envNum);
                   }
                 }}
-                className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-typewriter font-bold transition-all border ${
+                className={`shrink-0 whitespace-nowrap px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-typewriter font-bold transition-all border ${
                   isViewing
                     ? 'bg-[#1f1c18] text-[#faf6ed] border-[#1f1c18] shadow ring-1 ring-[#1f1c18]/40 cursor-default'
                     : isUnlocked

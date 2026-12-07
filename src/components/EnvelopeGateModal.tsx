@@ -62,17 +62,17 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
               ? `Zarf ${currentEnvelope} → Zarf ${currentEnvelope + 1} Mühür Kilidi`
               : `Zarf ${currentEnvelope} → Final Suçlama Kilidi`}
           </span>
-          <h3 className="text-lg sm:text-xl font-bold uppercase text-[#1f1c18] mt-1">
+          <h3 className="text-lg sm:text-xl font-bold uppercase text-[#1f1c18] mt-1 break-words">
             {gate.title}
           </h3>
-          <p className="text-xs text-[#575046] mt-1.5 leading-relaxed">
+          <p className="text-xs text-[#575046] mt-1.5 leading-relaxed break-words">
             {gate.instructions}
           </p>
         </div>
 
         {/* Question Body */}
         <div className="mt-4">
-          <div className="p-3.5 bg-[#faf6ed] border-l-2 border-[#8b1e1e] text-xs sm:text-sm font-bold text-[#1f1c18]">
+          <div className="p-3.5 bg-[#faf6ed] border-l-2 border-[#8b1e1e] text-xs sm:text-sm font-bold text-[#1f1c18] leading-relaxed break-words">
             {gate.question}
           </div>
 
@@ -90,7 +90,7 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
                     setSelectedOptionId(option.id);
                     setHasSubmitted(false);
                   }}
-                  className={`w-full p-3 text-left rounded-sm border text-xs sm:text-sm transition-all flex items-start gap-3 ${
+                  className={`w-full p-3 text-left rounded-sm border transition-all flex items-start gap-3 ${
                     isSelected
                       ? 'bg-[#fffdf8] border-[#1f1c18] ring-1 ring-[#1f1c18] text-[#1f1c18] font-semibold'
                       : 'bg-[#faf6ed] border-[#d6cdbc] text-[#4a443c] hover:border-[#8c8273]'
@@ -103,7 +103,7 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
                   >
                     {isSelected && <div className="w-1.5 h-1.5 bg-[#fffdf8] rounded-full" />}
                   </div>
-                  <span className="leading-relaxed">{option.text}</span>
+                  <span className="min-w-0 flex-1 whitespace-normal break-words leading-relaxed text-[13px] sm:text-sm">{option.text}</span>
                 </button>
               );
             })}
@@ -123,11 +123,11 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
               ) : (
                 <XCircle className="w-5 h-5 text-[#8b1e1e] shrink-0 mt-0.5" />
               )}
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="font-bold text-sm">
                   {isCorrect ? 'MÜHÜR AÇILDI! TEBRİKLER DEDEKTİF!' : 'YANLIŞ AKIL YÜRÜTME!'}
                 </p>
-                <p className="mt-1 leading-relaxed">
+                <p className="mt-1 leading-relaxed break-words">
                   {isCorrect ? gate.explanation : 'Seçtiğiniz cevap masadaki diğer kanıtlarla uyuşmuyor. Lütfen Profilleme ve Adli Tıp uzmanlarının verilerini tekrar karşılaştırın.'}
                 </p>
               </div>
@@ -136,11 +136,11 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="mt-6 flex items-center justify-between gap-3 pt-3 border-t border-dashed border-[#c8bfae]">
+        <div className="mt-6 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-dashed border-[#c8bfae]">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs text-[#575046] hover:text-[#1f1c18] transition-colors underline-offset-4 hover:underline"
+            className="w-full sm:w-auto px-4 py-2 text-xs text-[#575046] hover:text-[#1f1c18] transition-colors underline-offset-4 hover:underline text-center"
           >
             Masaya Geri Dön
           </button>
@@ -150,7 +150,7 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
               type="button"
               disabled={!selectedOptionId}
               onClick={handleSubmit}
-              className={`px-5 py-2.5 rounded-sm text-xs font-bold uppercase tracking-wider transition-all ${
+              className={`w-full sm:w-auto px-5 py-2.5 rounded-sm text-xs font-bold uppercase tracking-wider transition-all text-center ${
                 selectedOptionId
                   ? 'bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed]'
                   : 'bg-[#d6cdbc] text-[#4a443c] cursor-not-allowed'
@@ -162,14 +162,14 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
             <button
               type="button"
               onClick={handleNext}
-              className="flex items-center gap-1.5 px-5 py-2.5 bg-[#8b1e1e] hover:bg-[#701616] text-[#faf6ed] rounded-sm text-xs font-bold uppercase tracking-wider"
+              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-5 py-2.5 bg-[#8b1e1e] hover:bg-[#701616] text-[#faf6ed] rounded-sm text-xs font-bold uppercase tracking-wider"
             >
-              <span>
+              <span className="text-center">
                 {currentEnvelope < totalEnvelopes
                   ? `Zarf ${currentEnvelope + 1}’i Aç`
                   : 'Bireysel Suçlama ve Oylamaya Geç'}
               </span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           )}
         </div>

@@ -228,12 +228,12 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Top Banner */}
-      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
+      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-6 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Gavel className="w-6 h-6 text-[#1f1c18]" />
-              <h2 className="text-xl sm:text-2xl font-cinzel font-bold text-[#1f1c18]">
+              <Gavel className="w-6 h-6 text-[#1f1c18] shrink-0" />
+              <h2 className="text-xl sm:text-2xl font-cinzel font-bold text-[#1f1c18] break-words">
                 Final Soruşturması & Katil Oylaması
               </h2>
             </div>
@@ -276,7 +276,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                 >
                   <span>{p.name} ({p.role.toUpperCase()})</span>
                   {hasVoted && (
-                    <span className="text-[10px] text-[#276749] font-mono">✓ Kilitlendi</span>
+                    <span className={`text-[10px] font-mono ${isSelected ? 'text-[#faf6ed]/90' : 'text-[#276749]'}`}>✓ Kilitlendi</span>
                   )}
                 </button>
               );
@@ -314,17 +314,17 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
       </div>
 
       {/* Active Player Voting Form Card */}
-      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-5 sm:p-6 shadow-lg space-y-6">
-        <div className="flex items-center justify-between border-b border-[#c8bfae] pb-3">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-[#8b1e1e] animate-ping" />
-            <h3 className="font-bold text-sm sm:text-base text-[#1f1c18]">
+      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-6 shadow-lg space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8bfae] pb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-3 h-3 rounded-full bg-[#8b1e1e] animate-ping shrink-0" />
+            <h3 className="font-bold text-sm sm:text-base text-[#1f1c18] break-words">
               📱 {effectivePlayer.name} ({effectivePlayer.role.toUpperCase()}) Karar ve Sınav Kağıdı
             </h3>
           </div>
           {currentSub ? (
             <span className="text-xs text-[#276749] flex items-center gap-1 font-bold">
-              <CheckCircle className="w-4 h-4" /> OYUNUZ KİLİTLENDİ ({currentSub.individualScore || 0}/100 Puan)
+              <CheckCircle className="w-4 h-4 shrink-0" /> OYUNUZ KİLİTLENDİ ({currentSub.individualScore || 0}/100 Puan)
             </span>
           ) : (
             <span className="text-xs text-[#8b1e1e] font-medium">Karar Bekleniyor</span>
@@ -333,12 +333,12 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
 
         {/* Lock feedback banner if already submitted */}
         {currentSub && (
-          <div className="p-3.5 bg-[#276749]/70 border border-[#276749]/60 rounded-sm text-[#faf6ed] text-xs flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <CheckCircle className="w-5 h-5 text-[#faf6ed] shrink-0" />
-              <div>
+          <div className="p-3.5 bg-[#276749]/70 border border-[#276749]/60 rounded-sm text-[#faf6ed] text-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <CheckCircle className="w-5 h-5 text-[#faf6ed] shrink-0 mt-0.5" />
+              <div className="min-w-0">
                 <p className="font-bold">Oyunuz ve Sınavınız Başarıyla Kilitlendi!</p>
-                <p className="text-[11px] text-[#faf6ed]/80 mt-0.5">
+                <p className="text-[11px] text-[#faf6ed]/80 mt-0.5 leading-relaxed">
                   Tahmini Bireysel Puanınız: <strong>{currentSub.individualScore || 0} / 100 Puan</strong> &mdash; Dilerseniz seçimlerinizi değiştirip tekrar kilitleyebilirsiniz.
                 </p>
               </div>
@@ -352,14 +352,14 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
         {/* 1. Final Adli Soruşturma Sınavı (Bireysel Puan Kazandıran Test Soruları) */}
         {gateEntries.length > 0 && (
           <div className="p-4 sm:p-5 bg-[#fffdf8] border border-[#8b1e1e]/30 rounded-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-[#c8bfae] pb-2">
-              <div className="flex items-center gap-2">
-                <FileCheck className="w-5 h-5 text-[#8b1e1e]" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8bfae] pb-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileCheck className="w-5 h-5 text-[#8b1e1e] shrink-0" />
                 <h4 className="font-cinzel font-bold text-sm text-[#1f1c18]">
                   Aşama 1: Bireysel Adli Soruşturma Sınavı (40 Puan)
                 </h4>
               </div>
-              <span className="text-[11px] font-typewriter text-[#4a443c]">
+              <span className="text-[11px] font-typewriter text-[#4a443c] shrink-0">
                 {gateEntries.length} Soru
               </span>
             </div>
@@ -389,18 +389,18 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                             key={option.id || optIdx}
                             type="button"
                             onClick={() => handleSelectQuizAnswer(envelopeNum, option.id)}
-                            className={`p-2.5 rounded-sm border text-left text-xs transition-all flex items-center gap-2 cursor-pointer ${
+                            className={`p-3 rounded-sm border text-left transition-all flex items-start gap-2.5 cursor-pointer ${
                               isChosen
                                 ? 'bg-[#fffdf8] border-[#1f1c18] text-[#1f1c18] font-semibold shadow-sm ring-1 ring-[#1f1c18]'
                                 : 'bg-[#fffdf8] border-[#d6cdbc] text-[#4a443c] hover:border-[#8b1e1e]'
                             }`}
                           >
-                            <span className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center text-[10px] ${
+                            <span className={`w-4 h-4 rounded-full border shrink-0 mt-0.5 flex items-center justify-center text-[10px] ${
                               isChosen ? 'border-[#1f1c18] bg-[#1f1c18] text-[#faf6ed] font-bold' : 'border-[#d6cdbc]'
                             }`}>
                               {String.fromCharCode(65 + optIdx)}
                             </span>
-                            <span className="line-clamp-2">{option.text}</span>
+                            <span className="min-w-0 flex-1 whitespace-normal break-words leading-relaxed text-[13px] sm:text-xs text-left">{option.text}</span>
                           </button>
                         );
                       })}
@@ -438,13 +438,13 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                       setSelectedSuspectId(suspect.id);
                       setValidationWarning(null);
                     }}
-                    className={`p-3.5 rounded-sm border text-left transition-all relative cursor-pointer ${
+                    className={`w-full p-3.5 rounded-sm border text-left transition-all relative cursor-pointer ${
                       isSelected
                         ? 'bg-[#fffdf8] border-[#1f1c18] text-[#1f1c18] shadow-md ring-2 ring-[#1f1c18]'
                         : 'bg-[#fffdf8] border-[#d6cdbc] text-[#4a443c] hover:border-[#8b1e1e]'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-start gap-2.5">
                       {suspect.photoUrl ? (
                         <img
                           src={suspect.photoUrl}
@@ -459,8 +459,8 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-xs truncate">{suspect.name}</p>
-                        <p className="text-[11px] text-[#4a443c] truncate">{suspect.title}</p>
+                        <p className="font-bold text-xs break-words leading-snug">{suspect.name}</p>
+                        <p className="text-[11px] text-[#4a443c] break-words leading-snug mt-0.5">{suspect.title}</p>
                       </div>
                     </div>
                   </button>
@@ -486,20 +486,20 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                       setSelectedMotive(motive.id);
                       setValidationWarning(null);
                     }}
-                    className={`w-full p-2.5 rounded-sm border text-left text-xs transition-all flex items-center gap-2.5 cursor-pointer ${
+                    className={`w-full p-3 rounded-sm border text-left transition-all flex items-start gap-2.5 cursor-pointer ${
                       isSelected
                         ? 'bg-[#fffdf8] border-[#1f1c18] text-[#1f1c18] font-semibold shadow-md ring-1 ring-[#1f1c18]'
                         : 'bg-[#fffdf8] border-[#d6cdbc] text-[#4a443c] hover:border-[#8b1e1e]'
                     }`}
                   >
                     <div
-                      className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                      className={`w-4 h-4 rounded-full border shrink-0 mt-0.5 flex items-center justify-center ${
                         isSelected ? 'border-[#1f1c18] bg-[#1f1c18]' : 'border-[#d6cdbc]'
                       }`}
                     >
                       {isSelected && <div className="w-1.5 h-1.5 bg-[#fffdf8] rounded-full" />}
                     </div>
-                    <span>{motive.label}</span>
+                    <span className="min-w-0 flex-1 whitespace-normal break-words leading-relaxed text-[13px] sm:text-xs">{motive.label}</span>
                   </button>
                 );
               })}
@@ -523,20 +523,20 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                       setSelectedEvidence(evi.id);
                       setValidationWarning(null);
                     }}
-                    className={`w-full p-2.5 rounded-sm border text-left text-xs transition-all flex items-center gap-2.5 cursor-pointer ${
+                    className={`w-full p-3 rounded-sm border text-left transition-all flex items-start gap-2.5 cursor-pointer ${
                       isSelected
                         ? 'bg-[#fffdf8] border-[#1f1c18] text-[#1f1c18] font-semibold shadow-md ring-1 ring-[#1f1c18]'
                         : 'bg-[#fffdf8] border-[#d6cdbc] text-[#4a443c] hover:border-[#8b1e1e]'
                     }`}
                   >
                     <div
-                      className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                      className={`w-4 h-4 rounded-full border shrink-0 mt-0.5 flex items-center justify-center ${
                         isSelected ? 'border-[#1f1c18] bg-[#1f1c18]' : 'border-[#d6cdbc]'
                       }`}
                     >
                       {isSelected && <div className="w-1.5 h-1.5 bg-[#fffdf8] rounded-full" />}
                     </div>
-                    <span>{evi.label}</span>
+                    <span className="min-w-0 flex-1 whitespace-normal break-words leading-relaxed text-[13px] sm:text-xs">{evi.label}</span>
                   </button>
                 );
               })}
@@ -545,28 +545,28 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
         </div>
 
         {/* Live Decision Summary Checklist */}
-        <div className="p-3.5 bg-[#fffdf8] border border-[#d6cdbc] rounded-sm space-y-1.5 text-xs font-sans">
-          <div className="flex items-center justify-between">
+        <div className="p-3.5 bg-[#fffdf8] border border-[#d6cdbc] rounded-sm space-y-2 text-xs font-sans">
+          <div className="flex items-start justify-between gap-2 flex-wrap">
             <span className="text-[#4a443c]">1. Zarf Soruşturma Sınavı:</span>
-            <span className={Object.keys(quizAnswers).length >= gateEntries.length ? 'text-[#276749] font-bold font-typewriter' : 'text-[#8b1e1e] font-typewriter'}>
+            <span className={`text-right break-words ${Object.keys(quizAnswers).length >= gateEntries.length ? 'text-[#276749] font-bold font-typewriter' : 'text-[#8b1e1e] font-typewriter'}`}>
               {Object.keys(quizAnswers).length} / {gateEntries.length} Soru Yanıtlandı
             </span>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between gap-2 flex-wrap">
             <span className="text-[#4a443c]">2. Katil Adayı (Şüpheli):</span>
-            <span className={selectedSuspectId ? 'text-[#276749] font-bold' : 'text-[#8b1e1e] font-semibold'}>
+            <span className={`text-right break-words ${selectedSuspectId ? 'text-[#276749] font-bold' : 'text-[#8b1e1e] font-semibold'}`}>
               {selectedSuspectId ? `${suspects.find((s) => s.id === selectedSuspectId)?.name} ✓` : '⚠️ Seçilmedi'}
             </span>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between gap-2 flex-wrap">
             <span className="text-[#4a443c]">3. Suç Motifi:</span>
-            <span className={selectedMotive ? 'text-[#276749] font-bold' : 'text-[#8b1e1e] font-semibold'}>
+            <span className={`text-right break-words ${selectedMotive ? 'text-[#276749] font-bold' : 'text-[#8b1e1e] font-semibold'}`}>
               {selectedMotive ? 'Seçildi ✓' : '⚠️ Seçilmedi'}
             </span>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between gap-2 flex-wrap">
             <span className="text-[#4a443c]">4. Kilit Kanıt:</span>
-            <span className={selectedEvidence ? 'text-[#276749] font-bold' : 'text-[#8b1e1e] font-semibold'}>
+            <span className={`text-right break-words ${selectedEvidence ? 'text-[#276749] font-bold' : 'text-[#8b1e1e] font-semibold'}`}>
               {selectedEvidence ? 'Seçildi ✓' : '⚠️ Seçilmedi'}
             </span>
           </div>
@@ -600,13 +600,13 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
       </div>
 
       {/* Players Vote Status Table & Majority Calculation */}
-      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-5">
+      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-xs font-typewriter uppercase tracking-wider text-[#4a443c]">
             Masa Oy Dağılımı ve Dedektif Durumu:
           </h4>
           {tableVerdict && tableVerdict.totalVotes > 0 && (
-            <span className="text-xs font-typewriter text-[#8b1e1e] bg-[#fffdf8] border border-[#8b1e1e]/30 px-2.5 py-0.5 rounded">
+            <span className="text-xs font-typewriter text-[#8b1e1e] bg-[#fffdf8] border border-[#8b1e1e]/30 px-2.5 py-0.5 rounded break-words max-w-full">
               Lider Tercih: {suspects.find((s) => s.id === tableVerdict.majoritySuspectId)?.name || 'Eşitlik'} ({tableVerdict.majorityCount}/{tableVerdict.totalVotes} Oy)
             </span>
           )}
@@ -619,16 +619,16 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
             return (
               <div
                 key={p.id}
-                className="p-3 bg-[#fffdf8] border border-[#d6cdbc]/80 rounded-sm flex items-center justify-between"
+                className="p-3 bg-[#fffdf8] border border-[#d6cdbc]/80 rounded-sm flex items-center justify-between gap-2"
               >
-                <div>
-                  <p className="text-xs font-bold text-[#1f1c18]">{p.name}</p>
-                  <p className="text-[11px] text-[#4a443c]">{p.role}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#1f1c18] break-words">{p.name}</p>
+                  <p className="text-[11px] text-[#4a443c] break-words">{p.role}</p>
                 </div>
-                <div>
+                <div className="min-w-0 shrink-0 max-w-[55%]">
                   {sub ? (
                     <div className="text-right">
-                      <span className="text-[11px] font-bold text-[#276749] bg-[#276749]/60 border border-[#276749]/50 px-2 py-0.5 rounded block">
+                      <span className="text-[11px] font-bold bg-[#f0f7f2] text-[#1e4e38] border border-[#276749]/50 px-2 py-0.5 rounded block break-words">
                         {chosenSuspect?.name || 'Kilitlendi'}
                       </span>
                       {sub.individualScore !== undefined && (
@@ -663,10 +663,10 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
             <button
               type="button"
               onClick={onProceedToVerdict}
-              className="px-6 py-2.5 bg-[#276749] hover:bg-[#276749]/80 text-[#faf6ed] font-bold rounded-sm text-xs transition-all shadow-lg flex items-center gap-2 cursor-pointer shrink-0"
+              className="w-full sm:w-auto justify-center px-6 py-2.5 bg-[#276749] hover:bg-[#276749]/80 text-[#faf6ed] font-bold rounded-sm text-xs transition-all shadow-lg flex items-center gap-2 cursor-pointer shrink-0"
             >
-              <Gavel className="w-4 h-4" />
-              Zarf 4: Çözüm & Dedektif Karnesini Aç
+              <Gavel className="w-4 h-4 shrink-0" />
+              <span>Çözüm & Dedektif Karnesini Aç</span>
             </button>
           </div>
         )}
