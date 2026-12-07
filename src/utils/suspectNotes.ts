@@ -21,6 +21,7 @@ export interface StorageLike {
 
 export const NOTES_STORAGE_PREFIX = 'suc_dosyasi_notes_v1_';
 export const GENERAL_NOTE_KEY = 'general';
+export const NOTES_UPDATED_EVENT = 'suc_dosyasi_notes_updated';
 
 const VALID_STATUSES: ReadonlySet<SuspectNoteStatus> = new Set([
   'neutral',
@@ -151,6 +152,9 @@ export function persistScenarioNotes(
       storage.removeItem(storageKey);
     } else {
       storage.setItem(storageKey, JSON.stringify(notes));
+    }
+    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(NOTES_UPDATED_EVENT, { detail: { scenarioId } }));
     }
   } catch {
     // Ignore QuotaExceededError / SecurityError so in-memory state still updates
