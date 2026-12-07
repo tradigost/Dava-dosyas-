@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Player, EvidenceItem, EnvelopeNumber, Suspect } from '../types';
 import { soundManager } from '../utils/audioEffects';
 import { 
@@ -19,7 +19,9 @@ import {
   Sparkles,
   CheckCircle2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  RotateCcw,
+  AlertTriangle
 } from 'lucide-react';
 
 interface PlayerInboxViewProps {
@@ -83,7 +85,10 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
     displayedEvidenceList.length > 0 ? displayedEvidenceList[0].id : null
   );
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
+  const [audioError, setAudioError] = useState<{ narration?: boolean; media?: boolean } | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState<boolean>(false);
+  const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const mediaAudioRef = useRef<HTMLAudioElement | null>(null);
 
   // Sync selected evidence when envelope, player, or viewScope changes
   useEffect(() => {
@@ -105,6 +110,65 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   }, [currentEnvelope, player.id, viewScope, displayedEvidenceList]);
 
   const activeEvidence = displayedEvidenceList.find((ev) => ev.id === selectedEvidenceId) || displayedEvidenceList[0];
+
+  useEffect(() => {
+    setIsPlayingAudio(false);
+    setAudioError(null);
+  }, [activeEvidence?.id]);
+
+  const clearAudioError = (kind: 'narration' | 'media') => {
+    setAudioError((prev) => {
+      if (!prev || !prev[kind]) return prev;
+      const next = { ...prev, [kind]: false };
+      return next.narration || next.media ? next : null;
+    });
+  };
+
+  const handleAudioError = (kind: 'narration' | 'media') => {
+    setIsPlayingAudio(false);
+    setAudioError((prev) => ({ ...prev, [kind]: true }));
+  };
+
+  const handleAudioRetry = (
+    kind: 'narration' | 'media',
+    audioRef: React.RefObject<HTMLAudioElement | null>
+  ) => {
+    soundManager.playKeyClick();
+    clearAudioError(kind);
+    const el = audioRef.current;
+    if (el) {
+      el.load();
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // Mobile browsers may require tapping the native player controls directly after reload
+        });
+      }
+    }
+  };
+
+  const renderAudioErrorNotice = (
+    kind: 'narration' | 'media',
+    audioRef: React.RefObject<HTMLAudioElement | null>
+  ) => (
+    <div
+      role="alert"
+      className="p-2.5 bg-[#fffdf8] border border-[#8b1e1e]/50 rounded-sm flex flex-wrap items-center justify-between gap-2 text-xs font-typewriter text-[#8b1e1e]"
+    >
+      <span className="flex items-center gap-2 min-w-0">
+        <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#8b1e1e]" />
+        <span>Ses kaydı yüklenemedi veya oynatılamadı. Bağlantınızı kontrol edip tekrar deneyin.</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => handleAudioRetry(kind, audioRef)}
+        className="px-2.5 py-1 bg-[#8b1e1e] hover:bg-[#701616] text-[#faf6ed] rounded-sm text-[11px] font-bold transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+      >
+        <RotateCcw className="w-3 h-3" />
+        <span>Tekrar Dene</span>
+      </button>
+    </div>
+  );
 
   const currentIndex = displayedEvidenceList.findIndex((ev) => ev.id === activeEvidence?.id);
   const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0;
@@ -137,11 +201,16 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
     }
   };
 
+  const hasAudioStation = (ev: EvidenceItem) =>
+    ev.mediaType === 'audio' ||
+    ev.category === 'audio' ||
+    (ev.category === 'cryptology_audio' && Boolean(ev.mediaUrl));
+
   const getEvidenceIcon = (ev: EvidenceItem) => {
     if (ev.category === 'interrogation') {
       return <Users2 className="w-3.5 h-3.5 text-sky-400" />;
     }
-    if (ev.mediaType === 'audio' || ev.category === 'audio') {
+    if (hasAudioStation(ev)) {
       return <Headphones className="w-3.5 h-3.5 text-cyan-400" />;
     }
     if (ev.mediaType === 'image') {
@@ -384,7 +453,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                   ? '⚖️ Sorgu Zabtı'
                   : activeEvidence.category === 'toxicology'
                   ? '🔬 Toksikoloji'
-                  : activeEvidence.mediaType === 'audio'
+                  : hasAudioStation(activeEvidence)
                   ? '🎙️ Ses Kaydı'
                   : '📄 Resmi Delil'}
               </span>
@@ -414,20 +483,30 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
 
           {/* Optional Document Voice Narration Player */}
           {activeEvidence.narrationUrl && (
-            <div className="p-3 bg-[#faf6ed] border border-[#c8bfae] rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <span className="flex items-center gap-2 text-xs font-typewriter font-bold text-[#1f1c18] shrink-0">
-                <Headphones className="w-4 h-4 text-[#8b1e1e]" />
-                <span>BELGEYİ SESLİ DİNLE</span>
-              </span>
-              <audio
-                key={activeEvidence.narrationUrl}
-                src={activeEvidence.narrationUrl}
-                controls
-                preload="none"
-                className="w-full sm:max-w-sm h-8 accent-[#8b1e1e]"
-                onPlay={() => setIsPlayingAudio(true)}
-                onPause={() => setIsPlayingAudio(false)}
-              />
+            <div className="p-3 bg-[#faf6ed] border border-[#c8bfae] rounded-sm space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <span className="flex items-center gap-2 text-xs font-typewriter font-bold text-[#1f1c18] shrink-0">
+                  <Headphones className="w-4 h-4 text-[#8b1e1e]" />
+                  <span>BELGEYİ SESLİ DİNLE</span>
+                </span>
+                <audio
+                  ref={narrationAudioRef}
+                  key={activeEvidence.narrationUrl}
+                  src={activeEvidence.narrationUrl}
+                  controls
+                  preload="metadata"
+                  className="w-full sm:max-w-sm h-8 accent-[#8b1e1e]"
+                  onLoadedMetadata={() => clearAudioError('narration')}
+                  onPlay={() => {
+                    clearAudioError('narration');
+                    setIsPlayingAudio(true);
+                  }}
+                  onPause={() => setIsPlayingAudio(false)}
+                  onEnded={() => setIsPlayingAudio(false)}
+                  onError={() => handleAudioError('narration')}
+                />
+              </div>
+              {audioError?.narration && renderAudioErrorNotice('narration', narrationAudioRef)}
             </div>
           )}
 
@@ -454,7 +533,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
           )}
 
           {/* Audio Wiretap / Recording Station */}
-          {(activeEvidence.mediaType === 'audio' || activeEvidence.category === 'audio') && (
+          {hasAudioStation(activeEvidence) && (
             <div className="p-4 bg-[#fffdf8] rounded-sm border border-[#8b1e1e]/30 space-y-3">
               <div className="flex items-center justify-between text-xs font-typewriter">
                 <span className="flex items-center gap-2 text-[#8b1e1e] font-bold">
@@ -462,19 +541,29 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                   <span>SES KAYDI & TELEFON DİNLEME TUTANAĞI</span>
                 </span>
                 <span className="text-[10px] text-[#4a443c] bg-[#fffdf8] px-2 py-0.5 rounded border border-[#d6cdbc]">
-                  {isPlayingAudio ? '● OYNATILIYOR' : 'DURDURULDU'}
+                  {audioError?.media ? 'HATA' : isPlayingAudio ? '● OYNATILIYOR' : 'DURDURULDU'}
                 </span>
               </div>
 
               {activeEvidence.mediaUrl ? (
-                <div className="pt-1">
+                <div className="pt-1 space-y-2">
                   <audio
+                    ref={mediaAudioRef}
+                    key={activeEvidence.mediaUrl}
                     src={activeEvidence.mediaUrl}
                     controls
+                    preload="metadata"
                     className="w-full accent-[#8b1e1e] rounded-lg"
-                    onPlay={() => setIsPlayingAudio(true)}
+                    onLoadedMetadata={() => clearAudioError('media')}
+                    onPlay={() => {
+                      clearAudioError('media');
+                      setIsPlayingAudio(true);
+                    }}
                     onPause={() => setIsPlayingAudio(false)}
+                    onEnded={() => setIsPlayingAudio(false)}
+                    onError={() => handleAudioError('media')}
                   />
+                  {audioError?.media && renderAudioErrorNotice('media', mediaAudioRef)}
                   {activeEvidence.mediaCaption && (
                     <p className="text-[11px] text-[#4a443c] mt-1 italic font-typewriter">{activeEvidence.mediaCaption}</p>
                   )}
