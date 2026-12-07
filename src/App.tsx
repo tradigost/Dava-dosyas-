@@ -16,18 +16,35 @@ import {
 import { CASE_SCENARIOS, ROLES } from './data/cases';
 import { PlayerSimulatorBar } from './components/PlayerSimulatorBar';
 import { PlayerInboxView } from './components/PlayerInboxView';
-import { EnvelopeGateModal } from './components/EnvelopeGateModal';
-import { AccusationPhase } from './components/AccusationPhase';
-import { CaseResolution } from './components/CaseResolution';
 import { LobbyView } from './components/LobbyView';
-import { BriefingView } from './components/BriefingView';
-import { WaitingTurnView } from './components/WaitingTurnView';
-import { AuthModal } from './components/AuthModal';
-import { SuspectNotesDrawer } from './components/SuspectNotesDrawer';
 import { soundManager } from './utils/audioEffects';
 import { mergeScenarios } from './utils/scenarioUtils';
 import { shouldShowEnvelopeAd } from './services/monetization';
+import {
+  ActiveGameSession,
+  loadActiveSession,
+  saveActiveSession,
+  clearActiveSession,
+} from './utils/gameSession';
 
+const BriefingView = lazy(() =>
+  import('./components/BriefingView').then((m) => ({ default: m.BriefingView }))
+);
+const WaitingTurnView = lazy(() =>
+  import('./components/WaitingTurnView').then((m) => ({ default: m.WaitingTurnView }))
+);
+const AccusationPhase = lazy(() =>
+  import('./components/AccusationPhase').then((m) => ({ default: m.AccusationPhase }))
+);
+const CaseResolution = lazy(() =>
+  import('./components/CaseResolution').then((m) => ({ default: m.CaseResolution }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+const SuspectNotesDrawer = lazy(() =>
+  import('./components/SuspectNotesDrawer').then((m) => ({ default: m.SuspectNotesDrawer }))
+);
 const OnlineRoomModal = lazy(() =>
   import('./components/OnlineRoomModal').then((m) => ({ default: m.OnlineRoomModal }))
 );
@@ -96,7 +113,6 @@ export default function App() {
   const [currentEnvelope, setCurrentEnvelope] = useState<EnvelopeNumber>(1);
   const [viewingEnvelope, setViewingEnvelope] = useState<EnvelopeNumber>(1);
   const [activePlayerId, setActivePlayerId] = useState<string>('p-1');
-  const [isGateModalOpen, setIsGateModalOpen] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
 
   // Evidence tracking
@@ -105,6 +121,7 @@ export default function App() {
   // Local turn tracking for offline/simulator
   const [localInspectorId, setLocalInspectorId] = useState<string | null>(null);
   const [localEnvelopeCompleted, setLocalEnvelopeCompleted] = useState<boolean>(false);
+  const [savedSession, setSavedSession] = useState<ActiveGameSession | null>(() => loadActiveSession());
 
   // Dynamic custom cases state
   const [customCases, setCustomCases] = useState<CaseScenario[]>([]);
@@ -116,6 +133,53 @@ export default function App() {
   const allScenarios = mergeScenarios(CASE_SCENARIOS, customCases, { includeDrafts: false });
   const scenario = allScenarios.find((s) => s.id === selectedScenarioId) || allScenarios[0] || CASE_SCENARIOS[0];
   const totalEnvelopes = getScenarioTotalEnvelopes(scenario);
+  const matchedSavedScenario = savedSession
+    ? allScenarios.find((s) => s.id === savedSession.scenarioId)
+    : undefined;
+
+  // Auto-persist local session during active gameplay and clear on verdict
+  useEffect(() => {
+    if (onlineRoomCode) return;
+
+    if (
+      gameView === 'BRIEFING' ||
+      gameView === 'ENVELOPE_ACTIVE' ||
+      gameView === 'ACCUSATION'
+    ) {
+      const nextSession: ActiveGameSession = {
+        scenarioId: selectedScenarioId,
+        gameView,
+        currentEnvelope,
+        viewingEnvelope,
+        playerCount,
+        playerNames,
+        activePlayerId,
+        localInspectorId,
+        localEnvelopeCompleted,
+        submissions,
+        gateAttempts,
+        updatedAt: Date.now(),
+      };
+      saveActiveSession(nextSession);
+      setSavedSession(nextSession);
+    } else if (gameView === 'FINAL_VERDICT') {
+      clearActiveSession();
+      setSavedSession(null);
+    }
+  }, [
+    onlineRoomCode,
+    gameView,
+    selectedScenarioId,
+    currentEnvelope,
+    viewingEnvelope,
+    playerCount,
+    playerNames,
+    activePlayerId,
+    localInspectorId,
+    localEnvelopeCompleted,
+    submissions,
+    gateAttempts,
+  ]);
 
   // Subscribe to uploaded custom cases from Firestore
   useEffect(() => {
@@ -324,6 +388,8 @@ export default function App() {
       await advanceOnlineRoomEnvelope(onlineRoomCode, 1);
       setViewingEnvelope(1);
     } else {
+      clearActiveSession();
+      setSavedSession(null);
       setGameView('BRIEFING');
       setCurrentEnvelope(1);
       setViewingEnvelope(1);
@@ -333,6 +399,39 @@ export default function App() {
       setSubmissions({});
       setGateAttempts(0);
     }
+  };
+
+  const handleBackToLobby = () => {
+    setGameView('LOBBY');
+    setOnlineRoomCode(null);
+    setOnlineRoom(null);
+    setOnlineMembers([]);
+  };
+
+  const handleResumeSavedSession = () => {
+    if (!savedSession || !matchedSavedScenario) return;
+    soundManager.playKeyClick();
+    setSelectedScenarioId(savedSession.scenarioId);
+    setPlayerCount(savedSession.playerCount);
+    setPlayerNames((prev) =>
+      savedSession.playerNames.length >= prev.length
+        ? savedSession.playerNames
+        : prev.map((name, idx) => savedSession.playerNames[idx] ?? name)
+    );
+    setCurrentEnvelope(savedSession.currentEnvelope);
+    setViewingEnvelope(savedSession.viewingEnvelope);
+    setActivePlayerId(savedSession.activePlayerId);
+    setLocalInspectorId(savedSession.localInspectorId);
+    setLocalEnvelopeCompleted(savedSession.localEnvelopeCompleted);
+    setSubmissions(savedSession.submissions);
+    setGateAttempts(savedSession.gateAttempts);
+    setGameView(savedSession.gameView);
+  };
+
+  const handleDiscardSavedSession = () => {
+    soundManager.playKeyClick();
+    clearActiveSession();
+    setSavedSession(null);
   };
 
   // Host finishes reading briefing aloud and hands first envelope to first specialist
@@ -426,7 +525,6 @@ export default function App() {
   };
 
   const handleAdvanceToNextEnvelope = async () => {
-    setIsGateModalOpen(false);
     const nextEnv = currentEnvelope + 1;
 
     if (nextEnv <= totalEnvelopes && shouldShowEnvelopeAd(scenario)) {
@@ -497,11 +595,47 @@ export default function App() {
           unlockedEnvelope={unlockedEnvelope}
           totalEnvelopes={totalEnvelopes}
           onSelectEnvelope={handleSelectEnvelope}
+          isMuted={isMuted}
+          onToggleMute={handleToggleMute}
+          onBackToLobby={handleBackToLobby}
         />
       )}
 
       {/* Main View Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8">
+        {gameView === 'LOBBY' && !onlineRoomCode && savedSession && matchedSavedScenario && (
+          <div
+            role="region"
+            aria-label="Yarım Kalan Soruşturma"
+            className="mb-5 bg-[#faf6ed] border border-[#d6cdbc] shadow-[0_2px_12px_rgba(31,28,24,0.07)] rounded-sm px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-[#8b1e1e] font-bold mb-0.5">
+                Açık Arşiv Dosyası
+              </p>
+              <p className="text-xs sm:text-sm font-bold text-[#1f1c18] truncate">
+                Yarım Kalan Soruşturma: {matchedSavedScenario.title} (Zarf {savedSession.currentEnvelope})
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleResumeSavedSession}
+                className="flex-1 sm:flex-initial px-3.5 py-2 rounded-sm bg-[#1f1c18] text-[#faf6ed] hover:bg-[#36312b] text-xs font-bold transition-all cursor-pointer active:scale-95"
+              >
+                Kaldığın Yerden Devam Et
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardSavedSession}
+                className="px-3 py-2 rounded-sm border border-[#c8bfae] bg-[#fffdf8] text-[#8b1e1e] hover:border-[#8b1e1e] text-xs font-bold transition-all cursor-pointer active:scale-95"
+              >
+                Sıfırla
+              </button>
+            </div>
+          </div>
+        )}
+
         {gameView === 'LOBBY' && (
           <LobbyView
             scenarios={allScenarios}
@@ -522,81 +656,90 @@ export default function App() {
           />
         )}
 
-        {/* Phase 1: Case Briefing & Prologue Narrative */}
-        {gameView === 'BRIEFING' && (
-          <BriefingView
-            scenario={scenario}
-            isHost={onlineRoom ? (currentUser?.uid === onlineRoom.hostId) : true}
-            hostName={onlineRoom ? onlineRoom.hostName : (players[0]?.name || 'Masa Şefi')}
-            firstInspector={participatingPlayers[0] || players[0]}
-            onFinishBriefing={handleFinishBriefing}
-          />
-        )}
-
-        {/* Active Envelope Inbox Screen: Either the active dossier OR the clean Waiting Screen */}
-        {gameView === 'ENVELOPE_ACTIVE' && (
-          !isMyTurn ? (
-            /* Other players see ONLY logo and active inspector name */
-            <WaitingTurnView
-              currentEnvelope={viewingEnvelope}
-              totalEnvelopes={totalEnvelopes}
-              activeInspectorName={currentInspectorName}
-              activeInspectorRole={currentInspectorRole}
+        <Suspense
+          fallback={
+            <div className="max-w-2xl mx-auto my-8 bg-[#faf6ed] border border-[#d6cdbc] shadow-[0_2px_12px_rgba(31,28,24,0.07)] rounded-sm px-6 py-10 text-center font-typewriter">
+              <p className="text-xs uppercase tracking-[0.2em] text-[#7c7265]">
+                Arşiv Dosyası Hazırlanıyor...
+              </p>
+            </div>
+          }
+        >
+          {/* Phase 1: Case Briefing & Prologue Narrative */}
+          {gameView === 'BRIEFING' && (
+            <BriefingView
+              scenario={scenario}
+              isHost={onlineRoom ? (currentUser?.uid === onlineRoom.hostId) : true}
+              hostName={onlineRoom ? onlineRoom.hostName : (players[0]?.name || 'Masa Şefi')}
+              firstInspector={participatingPlayers[0] || players[0]}
+              onFinishBriefing={handleFinishBriefing}
             />
-          ) : (
-            /* Active inspector sees their confidential dossier */
-            <PlayerInboxView
-              player={activePlayer}
-              allPlayers={players}
-              totalPlayers={onlineRoom?.playerCount || playerCount}
-              currentEnvelope={viewingEnvelope}
-              unlockedEnvelope={unlockedEnvelope}
-              totalEnvelopes={totalEnvelopes}
-              onSelectEnvelope={handleSelectEnvelope}
-              evidenceList={scenario.evidence}
+          )}
+
+          {/* Active Envelope Inbox Screen: Either the active dossier OR the clean Waiting Screen */}
+          {gameView === 'ENVELOPE_ACTIVE' && (
+            !isMyTurn ? (
+              /* Other players see ONLY logo and active inspector name */
+              <WaitingTurnView
+                currentEnvelope={viewingEnvelope}
+                totalEnvelopes={totalEnvelopes}
+                activeInspectorName={currentInspectorName}
+                activeInspectorRole={currentInspectorRole}
+              />
+            ) : (
+              /* Active inspector sees their confidential dossier */
+              <PlayerInboxView
+                player={activePlayer}
+                allPlayers={players}
+                totalPlayers={onlineRoom?.playerCount || playerCount}
+                currentEnvelope={viewingEnvelope}
+                unlockedEnvelope={unlockedEnvelope}
+                totalEnvelopes={totalEnvelopes}
+                onSelectEnvelope={handleSelectEnvelope}
+                evidenceList={scenario.evidence}
+                suspects={scenario.suspects}
+                onAdvanceEnvelope={handleAdvanceToNextEnvelope}
+                onGoToAccusation={() => setGameView('ACCUSATION')}
+                nextInspector={nextInspector}
+                onPassTurn={handlePassTurn}
+                isEnvelopeCompleted={isEnvelopeCompleted}
+              />
+            )
+          )}
+
+          {/* Final Accusation & Debate Phase */}
+          {gameView === 'ACCUSATION' && (
+            <AccusationPhase
+              scenario={scenario}
+              players={players}
               suspects={scenario.suspects}
-              onAdvanceEnvelope={handleAdvanceToNextEnvelope}
-              onGoToAccusation={() => setGameView('ACCUSATION')}
-              nextInspector={nextInspector}
-              onPassTurn={handlePassTurn}
-              isEnvelopeCompleted={isEnvelopeCompleted}
+              activePlayerId={activePlayerId}
+              submissions={submissions}
+              onSubmitVote={handleSubmitVote}
+              onProceedToVerdict={handleProceedToVerdict}
             />
-          )
-        )}
+          )}
 
-        {/* Final Accusation & Debate Phase */}
-        {gameView === 'ACCUSATION' && (
-          <AccusationPhase
-            scenario={scenario}
-            players={players}
-            suspects={scenario.suspects}
-            activePlayerId={activePlayerId}
-            submissions={submissions}
-            onSubmitVote={handleSubmitVote}
-            onProceedToVerdict={handleProceedToVerdict}
-          />
-        )}
-
-        {/* Final Verdict & Scorecard Screen */}
-        {gameView === 'FINAL_VERDICT' && (
-          <CaseResolution
-            scenario={scenario}
-            players={players}
-            submissions={submissions}
-            gateAttempts={gateAttempts}
-            onRestartGame={handleStartGame}
-            onBackToLobby={() => {
-              setGameView('LOBBY');
-              setOnlineRoomCode(null);
-            }}
-            currentUser={currentUser}
-            onOpenAuthModal={() => setIsAuthModalOpen(true)}
-          />
-        )}
+          {/* Final Verdict & Scorecard Screen */}
+          {gameView === 'FINAL_VERDICT' && (
+            <CaseResolution
+              scenario={scenario}
+              players={players}
+              submissions={submissions}
+              gateAttempts={gateAttempts}
+              onRestartGame={handleStartGame}
+              onBackToLobby={handleBackToLobby}
+              currentUser={currentUser}
+              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+            />
+          )}
+        </Suspense>
       </main>
 
       {(gameView === 'BRIEFING' || gameView === 'ENVELOPE_ACTIVE' || gameView === 'ACCUSATION') && (
-        <SuspectNotesDrawer scenarioId={scenario.id} suspects={scenario.suspects} />
+        <Suspense fallback={null}>
+          <SuspectNotesDrawer scenarioId={scenario.id} suspects={scenario.suspects} />
+        </Suspense>
       )}
 
       <Suspense fallback={null}>
@@ -655,15 +798,15 @@ export default function App() {
             onCancel={() => setPendingNextEnvelope(null)}
           />
         )}
-      </Suspense>
 
-      {/* Detective Auth & Membership Modal */}
-      {isAuthModalOpen && (
-        <AuthModal
-          currentUser={currentUser}
-          onClose={() => setIsAuthModalOpen(false)}
-        />
-      )}
+        {/* Detective Auth & Membership Modal */}
+        {isAuthModalOpen && (
+          <AuthModal
+            currentUser={currentUser}
+            onClose={() => setIsAuthModalOpen(false)}
+          />
+        )}
+      </Suspense>
 
       {/* Footer */}
       <footer className="border-t border-[#d6cdbc] bg-[#e4ddd0]/80 py-4 px-4 text-center text-xs text-[#575046] space-y-1">
