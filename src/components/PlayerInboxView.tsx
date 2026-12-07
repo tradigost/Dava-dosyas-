@@ -6,6 +6,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Player, EvidenceItem, EnvelopeNumber, Suspect } from '../types';
 import { soundManager } from '../utils/audioEffects';
+import {
+  EvidenceMarks,
+  applyEvidencePinToggle,
+  applyEvidenceRead,
+  loadEvidenceMarks,
+  markEvidenceRead,
+  toggleEvidencePin,
+} from '../utils/readEvidence';
 import { 
   FileText, 
   ShieldAlert, 
@@ -16,12 +24,11 @@ import {
   X,
   Users2,
   FolderOpen,
-  Sparkles,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   RotateCcw,
-  AlertTriangle
+  AlertTriangle,
+  Bookmark
 } from 'lucide-react';
 
 interface PlayerInboxViewProps {
@@ -76,10 +83,33 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
 
   // Default view mode: 'specialist' if they have role files, otherwise 'all'
   const [viewScope, setViewScope] = useState<'specialist' | 'all'>('specialist');
+  const [showPinnedOnly, setShowPinnedOnly] = useState<boolean>(false);
 
-  const displayedEvidenceList = (viewScope === 'specialist' && specialistEvidence.length > 0)
+  const caseStorageKey = evidenceList[0]?.id || 'default';
+  const [evidenceMarks, setEvidenceMarks] = useState<EvidenceMarks>(() =>
+    loadEvidenceMarks(caseStorageKey)
+  );
+  const lastCaseKeyRef = useRef<string>(caseStorageKey);
+  const dossierTopRef = useRef<HTMLDivElement | null>(null);
+
+  const readIdSet = new Set(evidenceMarks.readIds);
+  const pinnedIdSet = new Set(evidenceMarks.pinnedIds);
+
+  const baseEvidenceList = (viewScope === 'specialist' && specialistEvidence.length > 0)
     ? specialistEvidence
     : allEnvelopeEvidence;
+
+  const envelopeReadCount = allEnvelopeEvidence.filter((ev) => readIdSet.has(ev.id)).length;
+  const envelopePinnedCount = allEnvelopeEvidence.filter((ev) => pinnedIdSet.has(ev.id)).length;
+  const scopedPinnedList = baseEvidenceList.filter((ev) => pinnedIdSet.has(ev.id));
+  const envelopePinnedList = allEnvelopeEvidence.filter((ev) => pinnedIdSet.has(ev.id));
+
+  const displayedEvidenceList =
+    showPinnedOnly && envelopePinnedCount > 0
+      ? scopedPinnedList.length > 0
+        ? scopedPinnedList
+        : envelopePinnedList
+      : baseEvidenceList;
 
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(
     displayedEvidenceList.length > 0 ? displayedEvidenceList[0].id : null
@@ -98,6 +128,16 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   }, [currentEnvelope, specialistEvidence.length]);
 
   useEffect(() => {
+    setShowPinnedOnly(false);
+  }, [currentEnvelope, caseStorageKey]);
+
+  useEffect(() => {
+    if (envelopePinnedCount === 0 && showPinnedOnly) {
+      setShowPinnedOnly(false);
+    }
+  }, [envelopePinnedCount, showPinnedOnly]);
+
+  useEffect(() => {
     if (displayedEvidenceList.length > 0) {
       const exists = displayedEvidenceList.some((e) => e.id === selectedEvidenceId);
       if (!exists) {
@@ -107,14 +147,38 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
       setSelectedEvidenceId(null);
     }
     setIsPlayingAudio(false);
-  }, [currentEnvelope, player.id, viewScope, displayedEvidenceList]);
+  }, [currentEnvelope, player.id, viewScope, showPinnedOnly, displayedEvidenceList]);
 
   const activeEvidence = displayedEvidenceList.find((ev) => ev.id === selectedEvidenceId) || displayedEvidenceList[0];
 
   useEffect(() => {
     setIsPlayingAudio(false);
     setAudioError(null);
+    setIsPhotoModalOpen(false);
   }, [activeEvidence?.id]);
+
+  // Load marks on case change and auto-mark active evidence as read when viewed
+  useEffect(() => {
+    if (lastCaseKeyRef.current !== caseStorageKey) {
+      lastCaseKeyRef.current = caseStorageKey;
+      const loaded = loadEvidenceMarks(caseStorageKey);
+      setEvidenceMarks(
+        activeEvidence?.id
+          ? markEvidenceRead(caseStorageKey, activeEvidence.id)
+          : loaded
+      );
+      return;
+    }
+
+    if (!activeEvidence?.id) return;
+    const updated = markEvidenceRead(caseStorageKey, activeEvidence.id);
+    setEvidenceMarks((prev) => {
+      if (updated.pinnedIds.length === 0 && prev.pinnedIds.length > 0) {
+        return applyEvidenceRead(prev, activeEvidence.id);
+      }
+      return updated;
+    });
+  }, [caseStorageKey, activeEvidence?.id]);
 
   const clearAudioError = (kind: 'narration' | 'media') => {
     setAudioError((prev) => {
@@ -187,36 +251,93 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
     return '';
   };
 
-  const handlePrevEvidence = () => {
-    if (safeCurrentIndex > 0) {
-      soundManager.playKeyClick();
-      setSelectedEvidenceId(displayedEvidenceList[safeCurrentIndex - 1].id);
+  const scrollToDossierTop = () => {
+    requestAnimationFrame(() => {
+      dossierTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleSelectEvidence = (evidenceId: string, shouldScroll = false) => {
+    soundManager.playKeyClick();
+    setSelectedEvidenceId(evidenceId);
+    if (shouldScroll) {
+      scrollToDossierTop();
     }
   };
 
-  const handleNextEvidence = () => {
-    if (safeCurrentIndex < displayedEvidenceList.length - 1) {
-      soundManager.playKeyClick();
-      setSelectedEvidenceId(displayedEvidenceList[safeCurrentIndex + 1].id);
+  const handlePrevEvidence = (shouldScroll = false) => {
+    if (safeCurrentIndex > 0) {
+      handleSelectEvidence(displayedEvidenceList[safeCurrentIndex - 1].id, shouldScroll);
     }
   };
+
+  const handleNextEvidence = (shouldScroll = false) => {
+    if (safeCurrentIndex < displayedEvidenceList.length - 1) {
+      handleSelectEvidence(displayedEvidenceList[safeCurrentIndex + 1].id, shouldScroll);
+    }
+  };
+
+  const handleTogglePin = (evidenceId: string) => {
+    soundManager.playPinSound();
+    toggleEvidencePin(caseStorageKey, evidenceId);
+    setEvidenceMarks((prev) => applyEvidencePinToggle(prev, evidenceId));
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isPhotoModalOpen) {
+        setIsPhotoModalOpen(false);
+        return;
+      }
+
+      if (isPhotoModalOpen || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = activeEl?.tagName?.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) {
+        return;
+      }
+
+      if (event.key === 'ArrowLeft' && safeCurrentIndex > 0) {
+        event.preventDefault();
+        soundManager.playKeyClick();
+        setSelectedEvidenceId(displayedEvidenceList[safeCurrentIndex - 1].id);
+        scrollToDossierTop();
+      } else if (event.key === 'ArrowRight' && safeCurrentIndex < displayedEvidenceList.length - 1) {
+        event.preventDefault();
+        soundManager.playKeyClick();
+        setSelectedEvidenceId(displayedEvidenceList[safeCurrentIndex + 1].id);
+        scrollToDossierTop();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPhotoModalOpen, safeCurrentIndex, displayedEvidenceList]);
 
   const hasAudioStation = (ev: EvidenceItem) =>
     ev.mediaType === 'audio' ||
     ev.category === 'audio' ||
     (ev.category === 'cryptology_audio' && Boolean(ev.mediaUrl));
 
-  const getEvidenceIcon = (ev: EvidenceItem) => {
+  const getEvidenceIcon = (ev: EvidenceItem, isSelected = false) => {
+    const interrogationColor = isSelected ? 'text-[#faf6ed]' : 'text-[#1f1c18]';
+    const audioColor = isSelected ? 'text-[#faf6ed]' : 'text-[#8b1e1e]';
+    const imageColor = isSelected ? 'text-[#faf6ed]' : 'text-[#575046]';
+    const defaultColor = isSelected ? 'text-[#faf6ed]' : 'text-[#575046]';
+
     if (ev.category === 'interrogation') {
-      return <Users2 className="w-3.5 h-3.5 text-sky-400" />;
+      return <Users2 className={`w-3.5 h-3.5 ${interrogationColor}`} />;
     }
     if (hasAudioStation(ev)) {
-      return <Headphones className="w-3.5 h-3.5 text-cyan-400" />;
+      return <Headphones className={`w-3.5 h-3.5 ${audioColor}`} />;
     }
     if (ev.mediaType === 'image') {
-      return <ImageIcon className="w-3.5 h-3.5 text-amber-400" />;
+      return <ImageIcon className={`w-3.5 h-3.5 ${imageColor}`} />;
     }
-    return <FileText className="w-3.5 h-3.5 text-zinc-300" />;
+    return <FileText className={`w-3.5 h-3.5 ${defaultColor}`} />;
   };
 
   return (
@@ -266,7 +387,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                   ) : isViewing ? (
                     <span className="text-[9px] bg-[#fffdf8]/40 px-1 py-0.5 rounded text-[#1f1c18] font-typewriter font-bold">Aktif</span>
                   ) : (
-                    <span className="text-[10px] text-emerald-400">✓</span>
+                    <span className="text-[10px] text-[#276749] font-bold">✓</span>
                   )}
                 </button>
               );
@@ -323,140 +444,212 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
             Z{currentEnvelope}
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-typewriter font-bold text-sm text-[#1f1c18]">
                 ZARF {currentEnvelope} &mdash; ADLİ SORUŞTURMA
               </span>
-              <span className="text-[10px] bg-emerald-950/60 border border-emerald-600/40 text-emerald-300 font-typewriter px-2 py-0.5 rounded font-bold">
+              <span className="text-[10px] bg-[#276749]/10 border border-[#276749]/40 text-[#276749] font-typewriter px-2 py-0.5 rounded-sm font-bold">
                 CANLI SENKRON
               </span>
+              {allEnvelopeEvidence.length > 0 && (
+                <span
+                  className={`text-[10px] font-typewriter px-2 py-0.5 rounded-sm border font-bold ${
+                    envelopeReadCount === allEnvelopeEvidence.length
+                      ? 'bg-[#276749]/10 border-[#276749]/40 text-[#276749]'
+                      : 'bg-[#faf6ed] border-[#d6cdbc] text-[#575046]'
+                  }`}
+                >
+                  {envelopeReadCount} / {allEnvelopeEvidence.length} incelendi
+                </span>
+              )}
             </div>
-            <p className="text-[11px] text-[#4a443c]">
+            <p className="text-[11px] text-[#575046]">
               Masa Şefi: <strong className="text-[#1f1c18]">{player.name}</strong> ({player.role.toUpperCase()})
             </p>
           </div>
         </div>
 
-        {/* View Scope Toggle: Specialist vs All Envelope Files */}
-        {allEnvelopeEvidence.length > 1 && (
-          <div className="flex bg-[#fffdf8] border border-[#d6cdbc] p-1 rounded-sm text-xs">
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playKeyClick();
-                setViewScope('specialist');
-              }}
-              className={`px-3 py-1.5 rounded-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                viewScope === 'specialist'
-                  ? 'bg-[#8b1e1e] text-[#faf6ed] shadow-sm'
-                  : 'text-[#4a443c] hover:text-[#1f1c18]'
-              }`}
-            >
-              <span>Bana Özel ({specialistEvidence.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundManager.playKeyClick();
-                setViewScope('all');
-              }}
-              className={`px-3 py-1.5 rounded-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                viewScope === 'all'
-                  ? 'bg-[#8b1e1e] text-[#faf6ed] shadow-sm'
-                  : 'text-[#4a443c] hover:text-[#1f1c18]'
-              }`}
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-              <span>Tüm Zarftaki Dosyalar ({allEnvelopeEvidence.length})</span>
-            </button>
+        {/* View Scope & Pinned Filter Controls */}
+        {(allEnvelopeEvidence.length > 1 || envelopePinnedCount > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {allEnvelopeEvidence.length > 1 && (
+              <div className="flex bg-[#fffdf8] border border-[#d6cdbc] p-1 rounded-sm text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playKeyClick();
+                    setViewScope('specialist');
+                  }}
+                  className={`px-3 py-1.5 rounded-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    viewScope === 'specialist'
+                      ? 'bg-[#8b1e1e] text-[#faf6ed] shadow-sm'
+                      : 'text-[#575046] hover:text-[#1f1c18]'
+                  }`}
+                >
+                  <span>Bana Özel ({specialistEvidence.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playKeyClick();
+                    setViewScope('all');
+                  }}
+                  className={`px-3 py-1.5 rounded-sm font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    viewScope === 'all'
+                      ? 'bg-[#8b1e1e] text-[#faf6ed] shadow-sm'
+                      : 'text-[#575046] hover:text-[#1f1c18]'
+                  }`}
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>Tüm Zarftaki Dosyalar ({allEnvelopeEvidence.length})</span>
+                </button>
+              </div>
+            )}
+
+            {envelopePinnedCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={showPinnedOnly}
+                onClick={() => {
+                  soundManager.playKeyClick();
+                  setShowPinnedOnly((prev) => !prev);
+                }}
+                className={`px-3 py-2 rounded-sm border text-xs font-typewriter font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  showPinnedOnly
+                    ? 'bg-[#8b1e1e] border-[#701616] text-[#faf6ed] shadow-sm'
+                    : 'bg-[#fffdf8] border-[#c8bfae] text-[#1f1c18] hover:border-[#8b1e1e] hover:text-[#8b1e1e]'
+                }`}
+              >
+                <Bookmark className={`w-3.5 h-3.5 ${showPinnedOnly ? 'fill-current' : 'text-[#8b1e1e]'}`} />
+                <span>Yalnızca İşaretliler ({envelopePinnedCount})</span>
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* Compact Numbered Navigation Bar */}
-      {displayedEvidenceList.length > 1 && (
+      {/* Compact Numbered Navigation Bar & Active Document Header Strip */}
+      {displayedEvidenceList.length > 0 && (
         <div className="bg-[#fffdf8] border border-[#d6cdbc]/90 rounded-sm p-2.5 sm:p-3 shadow-[0_2px_12px_rgba(31,28,24,0.07)] space-y-2.5">
           {/* Top Row: Prev Arrow, Numbered Buttons (Belge 1, Belge 2, ...), Next Arrow */}
-          <div className="flex items-center justify-between gap-2">
-            
-            {/* Prev Arrow */}
-            <button
-              type="button"
-              onClick={handlePrevEvidence}
-              disabled={safeCurrentIndex <= 0}
-              className={`p-2 rounded-sm border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                safeCurrentIndex <= 0
-                  ? 'border-[#d6cdbc] text-[#7c7265] bg-[#fffdf8]/40 cursor-not-allowed opacity-40'
-                  : 'border-[#c8bfae] text-[#4a443c] bg-[#fffdf8] hover:border-[#8b1e1e] hover:text-[#1f1c18] active:scale-95'
-              }`}
-              title="Önceki Belge"
-              aria-label="Önceki Belge"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+          {displayedEvidenceList.length > 1 && (
+            <div className="flex items-center justify-between gap-2">
+              {/* Prev Arrow */}
+              <button
+                type="button"
+                onClick={() => handlePrevEvidence(false)}
+                disabled={safeCurrentIndex <= 0}
+                className={`p-2 rounded-sm border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                  safeCurrentIndex <= 0
+                    ? 'border-[#d6cdbc] text-[#7c7265] bg-[#fffdf8]/40 cursor-not-allowed opacity-40'
+                    : 'border-[#c8bfae] text-[#575046] bg-[#fffdf8] hover:border-[#8b1e1e] hover:text-[#1f1c18] active:scale-95'
+                }`}
+                title="Önceki Belge"
+                aria-label="Önceki Belge"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
 
-            {/* Compact Numbered Buttons (Belge 1, Belge 2, ...) */}
-            <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap flex-1 min-w-0">
-              {displayedEvidenceList.map((ev, idx) => {
-                const isSelected = activeEvidence?.id === ev.id;
-                return (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    onClick={() => {
-                      soundManager.playKeyClick();
-                      setSelectedEvidenceId(ev.id);
-                    }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-sm text-xs font-semibold transition-all border cursor-pointer shrink-0 ${
-                      isSelected
-                        ? 'bg-[#8b1e1e] text-[#faf6ed] border-[#701616] shadow-md font-bold ring-1 ring-[#701616]/40'
-                        : 'bg-[#fffdf8]/90 border-[#d6cdbc] text-[#4a443c] hover:border-[#c8bfae] hover:text-[#1f1c18]'
-                    }`}
-                  >
-                    {getEvidenceIcon(ev)}
-                    <span>Belge {idx + 1}</span>
-                  </button>
-                );
-              })}
+              {/* Compact Numbered Buttons (Belge 1, Belge 2, ...) */}
+              <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap flex-1 min-w-0">
+                {displayedEvidenceList.map((ev, idx) => {
+                  const isSelected = activeEvidence?.id === ev.id;
+                  const isRead = readIdSet.has(ev.id);
+                  const isPinned = pinnedIdSet.has(ev.id);
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => handleSelectEvidence(ev.id, false)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-sm text-xs font-semibold transition-all border cursor-pointer shrink-0 ${
+                        isSelected
+                          ? 'bg-[#8b1e1e] text-[#faf6ed] border-[#701616] shadow-md font-bold ring-1 ring-[#701616]/40'
+                          : 'bg-[#fffdf8]/90 border-[#d6cdbc] text-[#575046] hover:border-[#c8bfae] hover:text-[#1f1c18]'
+                      }`}
+                    >
+                      {getEvidenceIcon(ev, isSelected)}
+                      <span>Belge {idx + 1}</span>
+                      {isPinned && (
+                        <Bookmark
+                          className={`w-3 h-3 fill-current ${
+                            isSelected ? 'text-[#faf6ed]' : 'text-[#8b1e1e]'
+                          }`}
+                          aria-label="İşaretli"
+                        />
+                      )}
+                      {isRead && (
+                        <span
+                          className={`text-[10px] font-bold ${
+                            isSelected ? 'text-[#faf6ed]/90' : 'text-[#276749]'
+                          }`}
+                          title="İncelendi"
+                          aria-label="İncelendi"
+                        >
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Next Arrow */}
+              <button
+                type="button"
+                onClick={() => handleNextEvidence(false)}
+                disabled={safeCurrentIndex >= displayedEvidenceList.length - 1}
+                className={`p-2 rounded-sm border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                  safeCurrentIndex >= displayedEvidenceList.length - 1
+                    ? 'border-[#d6cdbc] text-[#7c7265] bg-[#fffdf8]/40 cursor-not-allowed opacity-40'
+                    : 'border-[#c8bfae] text-[#575046] bg-[#fffdf8] hover:border-[#8b1e1e] hover:text-[#1f1c18] active:scale-95'
+                }`}
+                title="Sonraki Belge"
+                aria-label="Sonraki Belge"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
+          )}
 
-            {/* Next Arrow */}
-            <button
-              type="button"
-              onClick={handleNextEvidence}
-              disabled={safeCurrentIndex >= displayedEvidenceList.length - 1}
-              className={`p-2 rounded-sm border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                safeCurrentIndex >= displayedEvidenceList.length - 1
-                  ? 'border-[#d6cdbc] text-[#7c7265] bg-[#fffdf8]/40 cursor-not-allowed opacity-40'
-                  : 'border-[#c8bfae] text-[#4a443c] bg-[#fffdf8] hover:border-[#8b1e1e] hover:text-[#1f1c18] active:scale-95'
-              }`}
-              title="Sonraki Belge"
-              aria-label="Sonraki Belge"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Active Document Header Strip: Counter + Full Title */}
+          {/* Active Document Header Strip: Counter + Full Title + Pin Button */}
           {activeEvidence && (
-            <div className="flex items-center justify-between gap-2.5 px-3 py-2 bg-[#fffdf8]/80 border border-[#d6cdbc]/80 rounded-sm text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 bg-[#faf6ed]/70 border border-[#d6cdbc]/80 rounded-sm text-xs">
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="text-[10px] font-typewriter font-bold px-2 py-0.5 rounded bg-[#8b1e1e]/10 border border-[#8b1e1e]/30 text-[#8b1e1e] shrink-0">
+                <span className="text-[10px] font-typewriter font-bold px-2 py-0.5 rounded-sm bg-[#8b1e1e]/10 border border-[#8b1e1e]/30 text-[#8b1e1e] shrink-0">
                   {safeCurrentIndex + 1} / {displayedEvidenceList.length}
                 </span>
                 <span className="text-[#1f1c18] font-semibold truncate text-xs sm:text-sm">
                   {activeEvidence.title}
                 </span>
               </div>
-              <span className="text-[10px] font-typewriter text-[#7c7265] uppercase tracking-wider shrink-0 hidden sm:inline-block">
-                {activeEvidence.category === 'interrogation'
-                  ? '⚖️ Sorgu Zabtı'
-                  : activeEvidence.category === 'toxicology'
-                  ? '🔬 Toksikoloji'
-                  : hasAudioStation(activeEvidence)
-                  ? '🎙️ Ses Kaydı'
-                  : '📄 Resmi Delil'}
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[10px] font-typewriter text-[#575046] uppercase tracking-wider hidden sm:inline-block">
+                  {activeEvidence.category === 'interrogation'
+                    ? '⚖️ Sorgu Zabtı'
+                    : activeEvidence.category === 'toxicology'
+                    ? '🔬 Toksikoloji'
+                    : hasAudioStation(activeEvidence)
+                    ? '🎙️ Ses Kaydı'
+                    : '📄 Resmi Delil'}
+                </span>
+                <button
+                  type="button"
+                  aria-pressed={pinnedIdSet.has(activeEvidence.id)}
+                  onClick={() => handleTogglePin(activeEvidence.id)}
+                  className={`px-2.5 py-1 rounded-sm border text-[11px] font-typewriter font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    pinnedIdSet.has(activeEvidence.id)
+                      ? 'bg-[#8b1e1e] border-[#701616] text-[#faf6ed]'
+                      : 'bg-[#fffdf8] border-[#c8bfae] text-[#1f1c18] hover:border-[#8b1e1e] hover:text-[#8b1e1e]'
+                  }`}
+                >
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${
+                      pinnedIdSet.has(activeEvidence.id) ? 'fill-current' : 'text-[#8b1e1e]'
+                    }`}
+                  />
+                  <span>{pinnedIdSet.has(activeEvidence.id) ? 'İşaretli' : 'Önemli İşaretle'}</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -464,7 +657,10 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
 
       {/* Active Dossier Paper */}
       {activeEvidence ? (
-        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-5 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative text-[#1f1c18] space-y-4">
+        <div
+          ref={dossierTopRef}
+          className="scroll-mt-4 bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-5 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative text-[#1f1c18] space-y-4"
+        >
           
           {/* Top Stamp & Case Reference */}
           <div className="flex items-center justify-between pb-3 border-b border-[#d6cdbc]">
@@ -669,7 +865,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                     />
                   )}
                   {/* Subtle CCTV timestamp watermark overlay */}
-                  <div className="absolute top-2 left-2 pointer-events-none px-2 py-0.5 rounded bg-black/60 text-[10px] font-typewriter text-emerald-400 border border-emerald-500/30">
+                  <div className="absolute top-2 left-2 pointer-events-none px-2 py-0.5 rounded bg-black/75 text-[10px] font-typewriter text-[#faf6ed] border border-[#faf6ed]/30">
                     CAM_SEC_02 · {activeEvidence.metadata?.date || '2026-11-04'}
                   </div>
                 </div>
@@ -705,27 +901,64 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
           )}
 
           {/* Summary Box */}
-          <div className="p-3.5 bg-[#fffdf8] rounded-sm border border-[#d6cdbc]/80">
-            <span className="text-[10px] font-typewriter text-[#7c7265] uppercase tracking-wider block mb-1">
+          <div className="p-3.5 bg-[#faf6ed]/60 rounded-sm border border-[#d6cdbc]/80">
+            <span className="text-[10px] font-typewriter text-[#575046] uppercase tracking-wider block mb-1 font-bold">
               ÖZET BULGU:
             </span>
-            <p className="text-xs sm:text-sm text-[#1f1c18] leading-relaxed font-typewriter max-h-80 overflow-y-auto">
+            <p className="text-sm text-[#1f1c18] leading-relaxed font-typewriter">
               {activeEvidence.summary}
             </p>
           </div>
 
           {/* Official Report Text */}
           <div>
-            <span className="text-[10px] font-typewriter uppercase tracking-wider text-[#7c7265] block mb-1.5">
+            <span className="text-[10px] font-typewriter uppercase tracking-wider text-[#575046] block mb-1.5 font-bold">
               RESMİ RAPOR METNİ:
             </span>
-            <div className="p-4 bg-[#fffdf8]/70 border border-[#d6cdbc]/80 rounded-sm text-xs sm:text-sm text-[#4a443c] whitespace-pre-line leading-relaxed font-typewriter max-h-80 overflow-y-auto">
+            <div className="p-4 bg-[#fffdf8] border border-[#d6cdbc]/80 rounded-sm text-sm text-[#1f1c18] whitespace-pre-line leading-[1.7] font-typewriter">
               {activeEvidence.fullReport}
             </div>
           </div>
 
         </div>
       ) : null}
+
+      {/* Bottom Thumb-Zone Document Navigation Bar */}
+      {activeEvidence && displayedEvidenceList.length > 1 && (
+        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-2.5 sm:p-3 shadow-[0_2px_12px_rgba(31,28,24,0.07)] flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => handlePrevEvidence(true)}
+            disabled={safeCurrentIndex <= 0}
+            className={`px-3 py-2.5 rounded-sm border text-xs font-typewriter font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
+              safeCurrentIndex <= 0
+                ? 'border-[#d6cdbc] text-[#7c7265] bg-[#faf6ed]/50 cursor-not-allowed opacity-50'
+                : 'border-[#c8bfae] text-[#1f1c18] bg-[#faf6ed] hover:border-[#8b1e1e] hover:text-[#8b1e1e] cursor-pointer active:scale-95'
+            }`}
+          >
+            <ChevronLeft className="w-4 h-4 shrink-0" />
+            <span>Önceki Belge</span>
+          </button>
+
+          <span className="text-xs font-typewriter font-bold text-[#575046] px-2 shrink-0">
+            {safeCurrentIndex + 1} / {displayedEvidenceList.length}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => handleNextEvidence(true)}
+            disabled={safeCurrentIndex >= displayedEvidenceList.length - 1}
+            className={`px-3 py-2.5 rounded-sm border text-xs font-typewriter font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
+              safeCurrentIndex >= displayedEvidenceList.length - 1
+                ? 'border-[#d6cdbc] text-[#7c7265] bg-[#faf6ed]/50 cursor-not-allowed opacity-50'
+                : 'border-[#1f1c18] text-[#faf6ed] bg-[#1f1c18] hover:bg-[#36312b] cursor-pointer active:scale-95'
+            }`}
+          >
+            <span>Sonraki Belge</span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </button>
+        </div>
+      )}
 
       {/* Direct Envelope Advancement & Navigation Buttons */}
       <div className="pt-2 space-y-2">
@@ -782,12 +1015,22 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
 
       {/* Forensic Photo Zoom Lightbox Modal */}
       {isPhotoModalOpen && activeEvidence && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
-          <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 shadow-[0_2px_12px_rgba(31,28,24,0.07)]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeEvidence.title}
+          onClick={() => setIsPhotoModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-md animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-4xl max-h-[90vh] flex flex-col items-center bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-3 sm:p-4 shadow-[0_2px_12px_rgba(31,28,24,0.07)] overflow-y-auto"
+          >
             <button
               type="button"
               onClick={() => setIsPhotoModalOpen(false)}
-              className="absolute top-4 right-4 p-2 text-[#4a443c] hover:text-[#1f1c18] bg-[#fffdf8]/80 hover:bg-[#d6cdbc] rounded-sm transition-colors cursor-pointer z-10"
+              aria-label="Görseli kapat"
+              className="absolute top-3 right-3 sm:top-4 sm:right-4 p-2 text-[#575046] hover:text-[#1f1c18] bg-[#fffdf8]/90 hover:bg-[#d6cdbc] border border-[#d6cdbc] rounded-sm transition-colors cursor-pointer z-10"
             >
               <X className="w-5 h-5" />
             </button>
@@ -795,14 +1038,16 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
               <img
                 src={activeEvidence.mediaUrl || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80'}
                 alt={activeEvidence.title}
-                className="max-h-[75vh] w-auto object-contain rounded-sm"
+                className="max-h-[70vh] sm:max-h-[75vh] w-auto max-w-full object-contain rounded-sm"
               />
             </div>
-            <div className="w-full pt-3 px-2 flex items-center justify-between text-xs text-[#4a443c]">
-              <span className="font-typewriter text-[#8b1e1e] font-bold uppercase tracking-wider">
+            <div className="w-full pt-3 px-1 sm:px-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs text-[#575046]">
+              <span className="font-typewriter text-[#8b1e1e] font-bold uppercase tracking-wider shrink-0">
                 [DELİL İNCELEME - BÜYÜTÜLMÜŞ GÖRÜNTÜ]
               </span>
-              <span className="font-typewriter text-[#4a443c]">{activeEvidence.mediaCaption || activeEvidence.title}</span>
+              <span className="font-typewriter text-[#1f1c18] break-words min-w-0">
+                {activeEvidence.mediaCaption || activeEvidence.title}
+              </span>
             </div>
           </div>
         </div>
