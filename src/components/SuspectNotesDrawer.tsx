@@ -202,20 +202,20 @@ export const SuspectNotesDrawer: React.FC<SuspectNotesDrawerProps> = ({
 
   return (
     <>
-      {/* Collapsed Edge Trigger Tab */}
+      {/* Collapsed Trigger Pill (Mobile Bottom-Right Pill / Desktop Right-Edge Tab) */}
       <button
         type="button"
         onClick={handleOpen}
         aria-label="Şüpheli Not Kartlarını Aç"
         aria-expanded={isOpen}
-        className={`fixed right-0 top-[42%] -translate-y-1/2 z-40 flex flex-col items-center gap-1.5 px-2 py-2.5 sm:px-2.5 sm:py-3 bg-[#faf6ed] hover:bg-[#fffdf8] text-[#1f1c18] border border-r-0 border-[#1f1c18] rounded-l-sm shadow-[-3px_2px_12px_rgba(31,28,24,0.16)] font-typewriter transition-all duration-200 cursor-pointer ${
+        className={`fixed bottom-3 right-3 sm:bottom-auto sm:right-0 sm:top-[42%] sm:-translate-y-1/2 z-40 flex flex-row sm:flex-col items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-3 bg-[#faf6ed] hover:bg-[#fffdf8] text-[#1f1c18] border border-[#1f1c18] sm:border-r-0 rounded-sm sm:rounded-r-none sm:rounded-l-sm shadow-[0_4px_16px_rgba(31,28,24,0.22)] sm:shadow-[-3px_2px_12px_rgba(31,28,24,0.16)] font-typewriter transition-all duration-200 cursor-pointer ${
           isOpen
-            ? 'opacity-0 translate-x-full pointer-events-none'
-            : 'opacity-100 translate-x-0'
+            ? 'opacity-0 translate-y-4 sm:translate-y-0 sm:translate-x-full pointer-events-none'
+            : 'opacity-100 translate-y-0 sm:translate-x-0'
         }`}
       >
         <NotebookPen className="w-4 h-4 text-[#8b1e1e] shrink-0" />
-        <span className="text-[10px] font-bold tracking-tight leading-none">
+        <span className="text-[11px] sm:text-[10px] font-bold tracking-tight leading-none">
           Notlar
         </span>
         <span className="hidden sm:block text-[9px] text-[#575046] leading-tight text-center max-w-[60px]">

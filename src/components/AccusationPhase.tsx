@@ -536,7 +536,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                               </span>
                             )}
                             {noteText.length > 0 && (
-                              <p className="text-[10px] font-typewriter text-[#575046] line-clamp-1">
+                              <p className="text-[10px] font-typewriter text-[#575046] whitespace-normal break-words leading-snug">
                                 {noteText}
                               </p>
                             )}

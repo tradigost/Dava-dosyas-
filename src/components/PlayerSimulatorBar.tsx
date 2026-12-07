@@ -148,8 +148,8 @@ export const PlayerSimulatorBar: React.FC<PlayerSimulatorBarProps> = ({
       {/* Slim Inline Lobby Confirmation Strip */}
       {onBackToLobby && isConfirmingLobby && (
         <div className="border-t border-[#d6cdbc] bg-[#ebe5d8]/95">
-          <div className="max-w-4xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 text-[11px] sm:text-xs font-typewriter">
-            <span className="text-[#1f1c18] font-medium truncate">
+          <div className="max-w-4xl mx-auto px-2.5 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-typewriter">
+            <span className="text-[#1f1c18] font-medium whitespace-normal leading-snug">
               Lobiye dön? Yerel ilerleme saklanır.
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
