@@ -131,6 +131,7 @@ export const DEMO_CUSTOM_CASE: CaseScenario = {
       keyDeduction: 'Katil çay servisi yapılmadan hemen önce ya da bardağı hazırlarken lateks eldivenle zehri bardağa damlatmıştır.',
       mediaType: 'image',
       mediaUrl: '/cases/vaka4/ekspres-fincan.jpg',
+      narrationUrl: '/cases/vaka4/ev-exp-101.mp3',
       mediaCaption: 'Olay Yeri Fotoğrafı: Kompartıman masasında porselen fincan ve talk izi',
       metadata: {
         date: '25 Ekim 01:20',
@@ -153,6 +154,7 @@ export const DEMO_CUSTOM_CASE: CaseScenario = {
       keyDeduction: 'Kapı içeriden kilitli olsa da katil menfezi kullanarak kurban kilitledikten sonra içeriye bir şey ulaştırmış veya doğrudan servis anında müdahale etmiştir.',
       mediaType: 'image',
       mediaUrl: '/cases/vaka4/ekspres-menfez.jpg',
+      narrationUrl: '/cases/vaka4/ev-exp-102.mp3',
       mediaCaption: 'Olay Yeri Fotoğrafı: İçeriden kilitli kapı ve gevşetilmiş üst havalandırma menfezi',
       metadata: {
         date: '25 Ekim 01:45',
@@ -167,6 +169,7 @@ export const DEMO_CUSTOM_CASE: CaseScenario = {
       category: 'document',
       roleAccess: ['forensics', 'ballistics'],
       summary: 'Haluk Demir’in gar kapısında durdurulan çantasında boş bir kriyojenik sıvı ampulü ve florokarbon çözücü bulundu.',
+      narrationUrl: '/cases/vaka4/ev-exp-201.mp3',
       fullReport:
         'KRİMİNAL LABORATUVAR KİMYASAL EKSPERTİZİ\n' +
         '1. Şüpheli Haluk Demir’in gar çıkışında el konulan sırt çantasında 50 ml’lik amber renkli cam flakon bulunmuştur.\n' +
@@ -186,6 +189,7 @@ export const DEMO_CUSTOM_CASE: CaseScenario = {
       category: 'cipher',
       roleAccess: ['cryptology', 'archive', 'profiler'],
       summary: 'Kurbanın kilitli telefonundan kurtarılan Telegram mesajında Haluk’a gönderilen son ültimatom bulundu.',
+      narrationUrl: '/cases/vaka4/ev-exp-202.mp3',
       fullReport:
         'SİBER SUÇLAR VE TELEKOMÜNİKASYON RAPORU\n' +
         'Kurban Ferit Soydan’ın telefonundan saat 21:10’da "Demir_H" kullanıcısına gönderilen mesaj:\n' +
@@ -206,6 +210,7 @@ export const DEMO_CUSTOM_CASE: CaseScenario = {
       category: 'gps',
       roleAccess: ['field', 'cryptology', 'forensics'],
       summary: 'Kamera kaydı: Çay servis masası kör noktada; ancak 22:50-22:55 arasında 3. vagon geçişinde Haluk, Av. Zerrin, Leyla ve Rüstem art arda görülüyor.',
+      narrationUrl: '/cases/vaka4/ev-exp-301.mp3',
       fullReport:
         'EMNİYET KAMERA İNCELEME VE GÖRÜNTÜ İYİLEŞTİRME TUTANAĞI\n' +
         'Kamera: Sirkeci Garı 3. Peron Hizmet Servis Noktası.\n' +
@@ -226,6 +231,7 @@ export const DEMO_CUSTOM_CASE: CaseScenario = {
       category: 'banking',
       roleAccess: ['archive', 'profiler'],
       summary: 'Haluk Demir’in Zürih hesabına kaçak sevkiyat komisyonu olarak 1.8 Milyon Euro yatırıldığı belgelendi.',
+      narrationUrl: '/cases/vaka4/ev-exp-302.mp3',
       fullReport:
         'MASAK VE ULUSLARARASI POLİS İSTİHBARATI (INTERPOL)\n' +
         '1. Haluk Demir adına açılmış İsviçre UBS hesabına son 3 ayda 1.800.000 Euro şüpheli fon transferi yapılmıştır.\n' +
