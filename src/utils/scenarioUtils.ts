@@ -89,6 +89,93 @@ export function mergeScenarios(
   return merged;
 }
 
+export type AdminCaseOrigin = 'system' | 'firestore_override' | 'firestore_custom';
+
+export interface AdminCatalogEntry {
+  id: string;
+  scenario: CaseScenario;
+  origin: AdminCaseOrigin;
+  isLiveInLobby: boolean;
+  isDraft: boolean;
+  hasSystemFallback: boolean;
+}
+
+/**
+ * Builds a single deduplicated case catalog for the admin panel.
+ * Custom Firestore records override built-in cases with the same `id` so each
+ * case appears exactly once with an explicit source and live status badge.
+ */
+export function buildAdminCaseCatalog(
+  builtIn: CaseScenario[],
+  custom: CaseScenario[]
+): AdminCatalogEntry[] {
+  const builtInMap = new Map<string, CaseScenario>();
+  for (const b of builtIn) {
+    if (!builtInMap.has(b.id)) {
+      builtInMap.set(b.id, b);
+    }
+  }
+
+  const customMap = new Map<string, CaseScenario>();
+  for (const c of custom) {
+    if (!customMap.has(c.id)) {
+      customMap.set(c.id, c);
+    }
+  }
+
+  const customOnly: AdminCatalogEntry[] = [];
+  const overrides: AdminCatalogEntry[] = [];
+  const systemOnly: AdminCatalogEntry[] = [];
+
+  for (const [id, c] of customMap.entries()) {
+    const isDraft = c.status === 'draft';
+    const hasSystemFallback = builtInMap.has(id);
+    const entry: AdminCatalogEntry = {
+      id,
+      scenario: c,
+      origin: hasSystemFallback ? 'firestore_override' : 'firestore_custom',
+      isLiveInLobby: !isDraft,
+      isDraft,
+      hasSystemFallback,
+    };
+    if (hasSystemFallback) {
+      overrides.push(entry);
+    } else {
+      customOnly.push(entry);
+    }
+  }
+
+  for (const [id, b] of builtInMap.entries()) {
+    if (customMap.has(id)) continue;
+    const isDraft = b.status === 'draft';
+    systemOnly.push({
+      id,
+      scenario: b,
+      origin: 'system',
+      isLiveInLobby: !isDraft,
+      isDraft,
+      hasSystemFallback: true,
+    });
+  }
+
+  return [...customOnly, ...overrides, ...systemOnly];
+}
+
+/**
+ * Returns true if the user record represents a guest/anonymous session rather
+ * than a registered email account.
+ */
+export function isGuestAccount(user: {
+  uid?: string;
+  email?: string;
+  isGuest?: boolean;
+}): boolean {
+  if (user.isGuest === true) return true;
+  if (typeof user.uid === 'string' && user.uid.startsWith('guest_')) return true;
+  if (!user.email || user.email.trim().length === 0) return true;
+  return false;
+}
+
 /**
  * Triggers a reliable client-side JSON file download via Blob URL.
  */

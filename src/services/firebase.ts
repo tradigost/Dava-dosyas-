@@ -1008,87 +1008,35 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
   let ratingsList: CaseRating[] = [];
   let roomsCount = 0;
 
-  // 1. Fetch users from Firestore
+  // 1. Fetch real users from Firestore only (no hardcoded bot/demo members or localStorage injection)
+  const LEGACY_BOT_UIDS = new Set([
+    'admin_altay_01',
+    'det_selin_02',
+    'det_kemal_03',
+    'det_deniz_04',
+  ]);
+  const LEGACY_BOT_DOMAINS = ['@adli-buro.gov.tr', '@kriminal.org', '@siber.gov.tr'];
+
   try {
     const usersSnap = await getDocs(collection(db, 'users'));
-    usersList = usersSnap.docs.map((d) => d.data());
+    usersList = usersSnap.docs
+      .map((d) => ({ uid: d.id, ...(d.data() || {}) }))
+      .filter((u: any) => {
+        if (LEGACY_BOT_UIDS.has(u.uid)) return false;
+        const email = typeof u.email === 'string' ? u.email.toLowerCase() : '';
+        if (email && LEGACY_BOT_DOMAINS.some((domain) => email.endsWith(domain))) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a: any, b: any) => {
+        const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tB - tA;
+      });
   } catch (err) {
     console.warn('Error fetching users from Firestore for admin:', err);
   }
-
-  // 2. Fetch local storage cached user and registered list
-  try {
-    const localUserRaw = localStorage.getItem('detective_local_user');
-    if (localUserRaw) {
-      const localUser = JSON.parse(localUserRaw);
-      if (localUser && localUser.uid) {
-        const alreadyExists = usersList.some((u) => u.uid === localUser.uid);
-        if (!alreadyExists) {
-          usersList.unshift({
-            uid: localUser.uid,
-            displayName: localUser.displayName || 'Aktif Dedektif',
-            email: localUser.email || (localUser.isGuest ? 'Misafir Dedektif' : undefined),
-            isGuest: localUser.isGuest || false,
-            createdAt: new Date().toISOString(),
-          });
-        }
-      }
-    }
-
-    const cachedUsersRaw = localStorage.getItem('detective_cached_users');
-    if (cachedUsersRaw) {
-      const cachedUsers = JSON.parse(cachedUsersRaw);
-      if (Array.isArray(cachedUsers)) {
-        cachedUsers.forEach((cu) => {
-          if (!usersList.some((u) => u.uid === cu.uid)) {
-            usersList.push(cu);
-          }
-        });
-      }
-    }
-  } catch (e) {}
-
-  // 3. Ensure super admin and initial detectives exist if member list is sparse
-  const defaultMembers = [
-    {
-      uid: 'admin_altay_01',
-      displayName: 'Altay Yiğit Ozan',
-      email: 'altayyigitozan@gmail.com',
-      roleTitle: 'Sistem Yöneticisi & Başmüfettiş',
-      isGuest: false,
-      createdAt: '2026-01-15T09:30:00.000Z',
-    },
-    {
-      uid: 'det_selin_02',
-      displayName: 'Selin Aksoy',
-      email: 'selin.aksoy@adli-buro.gov.tr',
-      roleTitle: 'Kıdemli Balistik Uzmanı',
-      isGuest: false,
-      createdAt: '2026-02-10T14:15:00.000Z',
-    },
-    {
-      uid: 'det_kemal_03',
-      displayName: 'Kemal Tezcan',
-      email: 'kemal.tezcan@kriminal.org',
-      roleTitle: 'Adli Tıp & Toksikoloji Şefi',
-      isGuest: false,
-      createdAt: '2026-03-01T11:45:00.000Z',
-    },
-    {
-      uid: 'det_deniz_04',
-      displayName: 'Deniz Korkmaz',
-      email: 'deniz.korkmaz@siber.gov.tr',
-      roleTitle: 'Siber Suçlar & Dijital Analist',
-      isGuest: false,
-      createdAt: '2026-03-20T16:20:00.000Z',
-    },
-  ];
-
-  defaultMembers.forEach((dm) => {
-    if (!usersList.some((u) => u.email === dm.email || u.uid === dm.uid)) {
-      usersList.push(dm);
-    }
-  });
 
   // 4. Fetch ratings
   try {
@@ -1140,6 +1088,15 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
     ratingsByScenario: finalRatingsByScenario,
     roomsCount,
   };
+}
+
+export async function deleteAdminUser(userId: string): Promise<void> {
+  if (!isVerifiedAdminUser(auth.currentUser, ADMIN_EMAIL)) {
+    throw new Error(
+      `Kullanıcı silmek için yetkili Google yönetici hesabı (${ADMIN_EMAIL}) ile giriş yapmalısınız.`
+    );
+  }
+  await deleteDoc(doc(db, 'users', userId));
 }
 
 // ----------------------------------------------------------------------

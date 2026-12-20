@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { CaseScenario } from '../types';
 import {
   mergeScenarios,
+  buildAdminCaseCatalog,
+  isGuestAccount,
   stripUndefined,
   estimatePayloadBytes,
   isVerifiedAdminUser,
@@ -150,4 +152,49 @@ test('isVerifiedAdminUser allows only non-anonymous verified admin email', () =>
     isVerifiedAdminUser({ email: 'AltayYigitOzan@gmail.com', emailVerified: true, isAnonymous: false }, admin),
     true
   );
+});
+
+test('buildAdminCaseCatalog deduplicates overrides and assigns accurate origin and live flags', () => {
+  const builtIn = [
+    makeScenario({ id: 'vaka-1', title: 'Sistem 1' }),
+    makeScenario({ id: 'vaka-2', title: 'Sistem 2' }),
+    makeScenario({ id: 'vaka-3', title: 'Sistem 3' }),
+    makeScenario({ id: 'vaka-4', title: 'Sistem 4' }),
+    makeScenario({ id: 'vaka-5', title: 'Sistem 5' }),
+  ];
+  const custom = [
+    makeScenario({ id: 'vaka-4', title: 'Firestore 4 (Yayında)', status: 'published' }),
+    makeScenario({ id: 'vaka-5', title: 'Firestore 5 (Taslak)', status: 'draft' }),
+    makeScenario({ id: 'ozel-vaka', title: 'Yeni Özel Vaka', status: 'published' }),
+  ];
+
+  const catalog = buildAdminCaseCatalog(builtIn, custom);
+  assert.equal(catalog.length, 6);
+  assert.equal(catalog[0].id, 'ozel-vaka');
+  assert.equal(catalog[0].origin, 'firestore_custom');
+  assert.equal(catalog[0].isLiveInLobby, true);
+  assert.equal(catalog[0].hasSystemFallback, false);
+
+  const v4 = catalog.find((e) => e.id === 'vaka-4')!;
+  assert.equal(v4.origin, 'firestore_override');
+  assert.equal(v4.isLiveInLobby, true);
+  assert.equal(v4.hasSystemFallback, true);
+  assert.equal(v4.scenario.title, 'Firestore 4 (Yayında)');
+
+  const v5 = catalog.find((e) => e.id === 'vaka-5')!;
+  assert.equal(v5.origin, 'firestore_override');
+  assert.equal(v5.isDraft, true);
+  assert.equal(v5.isLiveInLobby, false);
+
+  const v1 = catalog.find((e) => e.id === 'vaka-1')!;
+  assert.equal(v1.origin, 'system');
+  assert.equal(v1.isLiveInLobby, true);
+  assert.equal(v1.hasSystemFallback, true);
+});
+
+test('isGuestAccount separates registered accounts from guest sessions', () => {
+  assert.equal(isGuestAccount({ uid: 'guest_abc', email: undefined, isGuest: true }), true);
+  assert.equal(isGuestAccount({ uid: 'guest_xyz', email: 'x@y.com', isGuest: false }), true);
+  assert.equal(isGuestAccount({ uid: 'fb123', email: '', isGuest: false }), true);
+  assert.equal(isGuestAccount({ uid: 'fb123', email: 'user@example.com', isGuest: false }), false);
 });

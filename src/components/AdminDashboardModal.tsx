@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import {
   AdminDashboardData,
   fetchAdminDashboardData,
+  deleteAdminUser,
   DetectiveProfile,
   loginWithGoogle,
   saveCustomCase,
@@ -17,11 +18,17 @@ import {
   ADMIN_EMAIL,
 } from '../services/firebase';
 import { CASE_SCENARIOS } from '../data/cases';
-import { DEMO_CUSTOM_CASE, SAMPLE_CASE_TEMPLATE } from '../data/sampleCase';
+import { SAMPLE_CASE_TEMPLATE } from '../data/sampleCase';
 import { CaseScenario, getScenarioTotalEnvelopes } from '../types';
 import { CaseWizardEditor } from './CaseWizardEditor';
 import { soundManager } from '../utils/audioEffects';
-import { isVerifiedAdminUser, downloadJsonFile, mergeScenarios } from '../utils/scenarioUtils';
+import {
+  isVerifiedAdminUser,
+  downloadJsonFile,
+  mergeScenarios,
+  buildAdminCaseCatalog,
+  isGuestAccount,
+} from '../utils/scenarioUtils';
 import {
   X,
   RefreshCw,
@@ -63,6 +70,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'cases' | 'overview' | 'users'>('cases');
   const [caseView, setCaseView] = useState<'list' | 'wizard' | 'import'>('list');
+  const [caseFilter, setCaseFilter] = useState<'all' | 'live' | 'draft' | 'firestore' | 'system'>('all');
+  const [userFilter, setUserFilter] = useState<'registered' | 'guest' | 'all'>('registered');
   const [importMode, setImportMode] = useState<'file' | 'json'>('file');
 
   const [data, setData] = useState<AdminDashboardData | null>(null);
@@ -79,7 +88,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [uploadFeedback, setUploadFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isSavingCase, setIsSavingCase] = useState<boolean>(false);
   const [previewCase, setPreviewCase] = useState<CaseScenario | null>(null);
-  const [caseToDelete, setCaseToDelete] = useState<string | null>(null);
+  const [caseToDelete, setCaseToDelete] = useState<{ id: string; isOverride: boolean } | null>(null);
+  const [userToDelete, setUserToDelete] = useState<{ uid: string; displayName: string } | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState<boolean>(false);
   const [editingCase, setEditingCase] = useState<CaseScenario | null>(null);
   const [isEditingExisting, setIsEditingExisting] = useState<boolean>(false);
 
@@ -147,31 +158,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const handleDownloadTemplate = () => {
     soundManager.playKeyClick();
     downloadJsonFile('suc-dosyasi-vaka-sablonu.json', SAMPLE_CASE_TEMPLATE);
-  };
-
-  const handleLoadDemoCase = async () => {
-    soundManager.playKeyClick();
-    setIsSavingCase(true);
-    setUploadFeedback(null);
-    try {
-      await saveCustomCase(DEMO_CUSTOM_CASE, currentUser);
-      soundManager.playSuccessSound();
-      setUploadFeedback({
-        type: 'success',
-        message: `"${DEMO_CUSTOM_CASE.title}" sisteme yüklendi ve yayınlandı.`,
-      });
-      setPendingParsedCase(null);
-      setRawJsonText('');
-      setCaseValidationErrors([]);
-    } catch (err: any) {
-      soundManager.playErrorSound();
-      setUploadFeedback({
-        type: 'error',
-        message: `Demo vaka yüklenirken hata oluştu: ${err.message || 'Bilinmeyen hata'}`,
-      });
-    } finally {
-      setIsSavingCase(false);
-    }
   };
 
   const processAndValidateJson = (jsonString: string) => {
@@ -271,15 +257,17 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     }
   };
 
-  const handleConfirmDeleteCase = async (caseId: string) => {
+  const handleConfirmDeleteCase = async (target: { id: string; isOverride: boolean }) => {
     try {
       soundManager.playKeyClick();
-      await deleteCustomCase(caseId);
+      await deleteCustomCase(target.id);
       soundManager.playSuccessSound();
       setCaseToDelete(null);
       setUploadFeedback({
         type: 'success',
-        message: 'Vaka kalıcı olarak silindi.',
+        message: target.isOverride
+          ? 'Firestore kopyası silindi — yerleşik sistem sürümü tekrar aktif.'
+          : 'Özel vaka kalıcı olarak silindi.',
       });
     } catch (err: any) {
       soundManager.playErrorSound();
@@ -290,7 +278,53 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     }
   };
 
-  const filteredUsers = (data?.usersList || []).filter((u) => {
+  const handleConfirmDeleteUser = async (uid: string) => {
+    setIsDeletingUser(true);
+    try {
+      soundManager.playKeyClick();
+      await deleteAdminUser(uid);
+      soundManager.playSuccessSound();
+      setUserToDelete(null);
+      setData((prev) => {
+        if (!prev) return prev;
+        const nextList = prev.usersList.filter((u) => u.uid !== uid);
+        return { ...prev, usersList: nextList, usersCount: nextList.length };
+      });
+    } catch (err: any) {
+      soundManager.playErrorSound();
+      setUploadFeedback({
+        type: 'error',
+        message: err?.message || 'Kullanıcı silinirken bir hata oluştu.',
+      });
+    } finally {
+      setIsDeletingUser(false);
+    }
+  };
+
+  const catalogEntries = buildAdminCaseCatalog(CASE_SCENARIOS, customCasesList);
+  const liveCatalogCount = catalogEntries.filter((e) => e.isLiveInLobby).length;
+  const draftCatalogCount = catalogEntries.filter((e) => e.isDraft).length;
+  const firestoreCatalogCount = catalogEntries.filter((e) => e.origin !== 'system').length;
+  const systemCatalogCount = catalogEntries.filter((e) => e.origin === 'system').length;
+  const filteredCatalogEntries = catalogEntries.filter((entry) => {
+    if (caseFilter === 'live') return entry.isLiveInLobby;
+    if (caseFilter === 'draft') return entry.isDraft;
+    if (caseFilter === 'firestore') return entry.origin !== 'system';
+    if (caseFilter === 'system') return entry.origin === 'system';
+    return true;
+  });
+
+  const allUsers = data?.usersList || [];
+  const registeredUsers = allUsers.filter((u) => !isGuestAccount(u));
+  const guestUsers = allUsers.filter((u) => isGuestAccount(u));
+  const scopedUsers =
+    userFilter === 'registered'
+      ? registeredUsers
+      : userFilter === 'guest'
+      ? guestUsers
+      : allUsers;
+
+  const filteredUsers = scopedUsers.filter((u) => {
     const q = searchUser.toLowerCase();
     return (
       (u.displayName || '').toLowerCase().includes(q) ||
@@ -415,7 +449,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 : 'border-transparent text-[#7c7265] hover:text-[#1f1c18]'
             }`}
           >
-            Vakalar ({CASE_SCENARIOS.length + customCasesList.length})
+            Vakalar ({catalogEntries.length})
           </button>
 
           <button
@@ -439,7 +473,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 : 'border-transparent text-[#7c7265] hover:text-[#1f1c18]'
             }`}
           >
-            Üyeler ({data?.usersCount || 0})
+            Üyeler ({registeredUsers.length})
           </button>
         </div>
 
@@ -517,75 +551,116 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                         className="px-3 py-1.5 bg-[#faf6ed] hover:bg-[#ebe5d8] text-[#575046] hover:text-[#1f1c18] border border-[#c8bfae] font-typewriter text-xs rounded-sm inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>Şablon</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleLoadDemoCase}
-                        disabled={isSavingCase}
-                        className="px-3 py-1.5 bg-[#faf6ed] hover:bg-[#ebe5d8] text-[#575046] hover:text-[#1f1c18] border border-[#c8bfae] font-typewriter text-xs rounded-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                      >
-                        <span>{isSavingCase ? 'Yükleniyor...' : 'Demo Vaka Ekle'}</span>
+                        <span>Şablon (.json)</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Custom Cases (Firestore) */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-baseline justify-between">
-                      <h3 className="text-[11px] font-typewriter uppercase tracking-[0.16em] text-[#1f1c18] font-bold">
-                        ÖZEL VAKALAR (FİRESTORE)
-                      </h3>
-                      <span className="text-[11px] font-typewriter text-[#7c7265]">
-                        {customCasesList.length} kayıt
-                      </span>
-                    </div>
+                  {/* Single-line clarity hint */}
+                  <div className="px-3.5 py-2.5 bg-[#faf6ed] border border-dashed border-[#c8bfae] rounded-sm text-[11px] font-typewriter text-[#575046] leading-relaxed">
+                    Her vaka <strong className="text-[#1f1c18]">tek satırda</strong> gösterilir. Firestore kopyası olan yerleşik vakalarda lobide güncel <strong className="text-[#1f1c18]">Firestore sürümü</strong> oynanır.
+                  </div>
 
-                    {customCasesList.length === 0 ? (
-                      <div className="p-6 bg-[#fffdf8] border border-dashed border-[#c8bfae] rounded-sm text-center text-xs font-typewriter text-[#7c7265]">
-                        Henüz Firestore üzerinde kayıtlı özel vaka yok.
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {customCasesList.map((sc) => {
-                          const isDraft = sc.status === 'draft';
-                          return (
-                            <div
-                              key={sc.id}
-                              className="p-3.5 bg-[#fffdf8] border border-[#d6cdbc] rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                            >
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded-sm font-typewriter text-[10px] font-bold border ${
-                                      isDraft
-                                        ? 'border-[#c8bfae] text-[#7c7265] bg-[#faf6ed]'
-                                        : 'border-[#276749] text-[#276749] bg-[#faf6ed]'
-                                    }`}
-                                  >
-                                    {isDraft ? 'TASLAK' : 'YAYINDA'}
-                                  </span>
-                                  <h4 className="font-typewriter font-bold text-sm text-[#1f1c18] truncate">
-                                    {sc.title}
-                                  </h4>
-                                </div>
-                                <p className="text-xs text-[#575046] line-clamp-1">
-                                  {sc.subtitle || sc.synopsis}
-                                </p>
-                                <div className="text-[11px] font-typewriter text-[#7c7265]">
-                                  {sc.id} · {sc.suspects?.length || 0} şüpheli · {sc.evidence?.length || 0} delil · {getScenarioTotalEnvelopes(sc)} zarf
-                                </div>
+                  {/* Unified Filter Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {([
+                      { id: 'all', label: `Tümü (${catalogEntries.length})` },
+                      { id: 'live', label: `Lobide Yayında (${liveCatalogCount})` },
+                      { id: 'draft', label: `Taslak (${draftCatalogCount})` },
+                      { id: 'firestore', label: `Firestore (${firestoreCatalogCount})` },
+                      { id: 'system', label: `Sistem (${systemCatalogCount})` },
+                    ] as const).map((pill) => (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playKeyClick();
+                          setCaseFilter(pill.id);
+                        }}
+                        aria-pressed={caseFilter === pill.id}
+                        className={`px-2.5 py-1 rounded-sm border text-[11px] font-typewriter transition-colors cursor-pointer ${
+                          caseFilter === pill.id
+                            ? 'bg-[#1f1c18] text-[#faf6ed] border-[#1f1c18] font-bold'
+                            : 'bg-[#fffdf8] text-[#575046] border-[#d6cdbc] hover:border-[#1f1c18] hover:text-[#1f1c18]'
+                        }`}
+                      >
+                        {pill.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Unified Deduplicated Case List */}
+                  {filteredCatalogEntries.length === 0 ? (
+                    <div className="p-6 bg-[#fffdf8] border border-dashed border-[#c8bfae] rounded-sm text-center text-xs font-typewriter text-[#7c7265]">
+                      Bu filtreyle eşleşen vaka bulunmuyor.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {filteredCatalogEntries.map((entry) => {
+                        const sc = entry.scenario;
+                        const isFirestore = entry.origin !== 'system';
+                        const isOverride = entry.origin === 'firestore_override';
+
+                        return (
+                          <div
+                            key={entry.id}
+                            className={`p-3.5 border rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                              isFirestore
+                                ? 'bg-[#fffdf8] border-[#d6cdbc]'
+                                : 'bg-[#f4efe4] border-[#d6cdbc]'
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-sm font-typewriter text-[10px] font-bold border ${
+                                    entry.isDraft
+                                      ? 'border-[#c8bfae] text-[#7c7265] bg-[#faf6ed]'
+                                      : 'border-[#276749] text-[#276749] bg-[#f0f7f2]'
+                                  }`}
+                                >
+                                  {entry.isDraft ? 'TASLAK · GİZLİ' : 'LOBİDE YAYINDA'}
+                                </span>
+
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-sm font-typewriter text-[10px] border ${
+                                    entry.origin === 'firestore_custom'
+                                      ? 'border-[#8b1e1e] text-[#8b1e1e] bg-[#fffdf8] font-bold'
+                                      : entry.origin === 'firestore_override'
+                                      ? 'border-[#1f1c18] text-[#1f1c18] bg-[#faf6ed] font-bold'
+                                      : 'border-[#c8bfae] text-[#575046] bg-[#faf6ed]'
+                                  }`}
+                                >
+                                  {entry.origin === 'firestore_custom'
+                                    ? 'FİRESTORE · ÖZEL'
+                                    : entry.origin === 'firestore_override'
+                                    ? 'FİRESTORE · GÜNCEL'
+                                    : 'SİSTEM'}
+                                </span>
+
+                                <h4 className="font-typewriter font-bold text-sm text-[#1f1c18] truncate">
+                                  {sc.title}
+                                </h4>
                               </div>
 
-                              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <p className="text-xs text-[#575046] line-clamp-1">
+                                {sc.subtitle || sc.synopsis}
+                              </p>
+
+                              <div className="text-[11px] font-typewriter text-[#7c7265]">
+                                {sc.id} · {sc.difficulty} · ~{sc.estimatedMinutes} dk · {sc.suspects?.length || 0} şüpheli · {sc.evidence?.length || 0} delil · {getScenarioTotalEnvelopes(sc)} zarf
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              {isFirestore && (
                                 <button
                                   type="button"
                                   disabled={isSavingCase}
                                   onClick={() => handleToggleCaseStatus(sc)}
                                   className="px-2.5 py-1.5 bg-[#faf6ed] hover:bg-[#ebe5d8] text-[#1f1c18] border border-[#c8bfae] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                                 >
-                                  {isDraft ? (
+                                  {entry.isDraft ? (
                                     <>
                                       <Globe className="w-3.5 h-3.5" />
                                       <span>Yayınla</span>
@@ -597,133 +672,66 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                     </>
                                   )}
                                 </button>
+                              )}
 
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playKeyClick();
+                                  setEditingCase(JSON.parse(JSON.stringify(sc)));
+                                  setIsEditingExisting(true);
+                                  setCaseView('wizard');
+                                }}
+                                className="px-2.5 py-1.5 bg-[#fffdf8] hover:bg-[#ebe5d8] text-[#1f1c18] border border-[#1f1c18] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Düzenle</span>
+                              </button>
+
+                              {onPlaytestCase && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     soundManager.playKeyClick();
-                                    setEditingCase(JSON.parse(JSON.stringify(sc)));
-                                    setIsEditingExisting(true);
-                                    setCaseView('wizard');
+                                    onPlaytestCase(sc);
                                   }}
-                                  className="px-2.5 py-1.5 bg-[#fffdf8] hover:bg-[#ebe5d8] text-[#1f1c18] border border-[#1f1c18] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-2.5 py-1.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] border border-[#1f1c18] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer"
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                  <span>Düzenle</span>
+                                  <span>Test Et</span>
                                 </button>
+                              )}
 
-                                {onPlaytestCase && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      soundManager.playKeyClick();
-                                      onPlaytestCase(sc);
-                                    }}
-                                    className="px-2.5 py-1.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] border border-[#1f1c18] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <span>Test Et</span>
-                                  </button>
-                                )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundManager.playKeyClick();
+                                  setPreviewCase(sc);
+                                }}
+                                className="px-2.5 py-1.5 bg-[#faf6ed] hover:bg-[#ebe5d8] text-[#575046] border border-[#c8bfae] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Önizle</span>
+                              </button>
 
+                              {isFirestore && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     soundManager.playKeyClick();
-                                    setPreviewCase(sc);
-                                  }}
-                                  className="px-2.5 py-1.5 bg-[#faf6ed] hover:bg-[#ebe5d8] text-[#575046] border border-[#c8bfae] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  <span>Önizle</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    soundManager.playKeyClick();
-                                    setCaseToDelete(sc.id);
+                                    setCaseToDelete({ id: sc.id, isOverride });
                                   }}
                                   className="px-2.5 py-1.5 bg-[#faf6ed] hover:bg-[#8b1e1e] text-[#8b1e1e] hover:text-[#faf6ed] border border-[#8b1e1e] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Sil</span>
+                                  <span>{isOverride ? 'Sisteme Sıfırla' : 'Sil'}</span>
                                 </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Built-in Cases */}
-                  <div className="space-y-2.5 pt-2">
-                    <div className="flex items-baseline justify-between">
-                      <h3 className="text-[11px] font-typewriter uppercase tracking-[0.16em] text-[#575046] font-bold">
-                        YERLEŞİK VAKALAR
-                      </h3>
-                      <span className="text-[11px] font-typewriter text-[#7c7265]">
-                        {CASE_SCENARIOS.length} dosya
-                      </span>
-                    </div>
-
-                    <div className="space-y-2">
-                      {CASE_SCENARIOS.map((sc) => (
-                        <div
-                          key={sc.id}
-                          className="p-3.5 bg-[#f4efe4] border border-[#d6cdbc] rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                        >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="px-1.5 py-0.5 rounded-sm border border-[#c8bfae] bg-[#faf6ed] text-[#575046] font-typewriter text-[10px]">
-                                SİSTEM
-                              </span>
-                              <h4 className="font-typewriter font-bold text-sm text-[#1f1c18] truncate">
-                                {sc.title}
-                              </h4>
-                            </div>
-                            <p className="text-xs text-[#575046] line-clamp-1">{sc.subtitle}</p>
-                            <div className="text-[11px] font-typewriter text-[#7c7265]">
-                              {sc.id} · {sc.difficulty} · ~{sc.estimatedMinutes} dk · {getScenarioTotalEnvelopes(sc)} zarf
+                              )}
                             </div>
                           </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                soundManager.playKeyClick();
-                                const cloned: CaseScenario = {
-                                  ...JSON.parse(JSON.stringify(sc)),
-                                  id: `${sc.id}-ozel`,
-                                  status: 'draft',
-                                };
-                                setEditingCase(cloned);
-                                setIsEditingExisting(false);
-                                setCaseView('wizard');
-                              }}
-                              className="px-2.5 py-1.5 bg-[#fffdf8] hover:bg-[#ebe5d8] text-[#1f1c18] border border-[#1f1c18] rounded-sm text-xs font-typewriter inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Kopyala & Düzenle</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                soundManager.playKeyClick();
-                                setPreviewCase(sc);
-                              }}
-                              className="px-2.5 py-1.5 bg-[#faf6ed] hover:bg-[#ebe5d8] text-[#575046] border border-[#c8bfae] rounded-sm text-xs font-typewriter inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>İncele</span>
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -1101,6 +1109,31 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
           {/* TAB 3: ÜYELER */}
           {activeTab === 'users' && (
             <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([
+                  { id: 'registered', label: `Kayıtlı Üyeler (${registeredUsers.length})` },
+                  { id: 'guest', label: `Misafir Oturumları (${guestUsers.length})` },
+                  { id: 'all', label: `Tümü (${allUsers.length})` },
+                ] as const).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => {
+                      soundManager.playKeyClick();
+                      setUserFilter(pill.id);
+                    }}
+                    aria-pressed={userFilter === pill.id}
+                    className={`px-2.5 py-1 rounded-sm border text-[11px] font-typewriter transition-colors cursor-pointer ${
+                      userFilter === pill.id
+                        ? 'bg-[#1f1c18] text-[#faf6ed] border-[#1f1c18] font-bold'
+                        : 'bg-[#fffdf8] text-[#575046] border-[#d6cdbc] hover:border-[#1f1c18] hover:text-[#1f1c18]'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-sm">
                   <Search className="w-3.5 h-3.5 text-[#7c7265] absolute left-3 top-2.5 pointer-events-none" />
@@ -1113,7 +1146,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   />
                 </div>
                 <span className="text-xs font-typewriter text-[#575046]">
-                  {filteredUsers.length} üye
+                  {filteredUsers.length} kayıt gösteriliyor
                 </span>
               </div>
 
@@ -1127,23 +1160,27 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                         <th className="py-2.5 px-3">E-Posta</th>
                         <th className="py-2.5 px-3">Kayıt</th>
                         <th className="py-2.5 px-3">UID</th>
+                        <th className="py-2.5 px-3 text-right">İşlem</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#d6cdbc]">
                       {filteredUsers.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-8 text-center text-[#7c7265] font-typewriter">
-                            Kayıtlı üye bulunamadı.
+                          <td colSpan={6} className="py-8 text-center text-[#7c7265] font-typewriter">
+                            Bu filtrede üye kaydı bulunamadı.
                           </td>
                         </tr>
                       ) : (
                         filteredUsers.map((u, i) => {
                           const isAdminUser =
-                            (u.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase() || u.uid === 'admin_altay_01';
+                            (u.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
+                          const isGuest = isGuestAccount(u);
                           const displayName = u.displayName || (isAdminUser ? 'Altay Yiğit Ozan' : 'Dedektif');
                           const roleLabel = isAdminUser
                             ? 'Yönetici'
-                            : u.roleTitle || (u.isGuest ? 'Misafir' : 'Üye');
+                            : isGuest
+                            ? 'Misafir'
+                            : u.roleTitle || 'Üye';
 
                           return (
                             <tr key={u.uid || i} className="hover:bg-[#faf6ed]">
@@ -1155,7 +1192,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                   className={`px-1.5 py-0.5 rounded-sm text-[10px] font-typewriter border ${
                                     isAdminUser
                                       ? 'border-[#8b1e1e] text-[#8b1e1e]'
-                                      : u.isGuest
+                                      : isGuest
                                       ? 'border-[#d6cdbc] text-[#7c7265]'
                                       : 'border-[#276749] text-[#276749]'
                                   }`}
@@ -1164,7 +1201,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 font-typewriter text-[#575046]">
-                                {u.email || (u.isGuest ? 'Misafir oturumu' : '-')}
+                                {u.email || (isGuest ? 'Misafir oturumu' : '-')}
                               </td>
                               <td className="py-2.5 px-3 font-typewriter text-[#7c7265] text-[11px]">
                                 {u.createdAt
@@ -1180,6 +1217,21 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                 title={u.uid}
                               >
                                 {u.uid}
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                {!isAdminUser && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      soundManager.playKeyClick();
+                                      setUserToDelete({ uid: u.uid, displayName });
+                                    }}
+                                    className="px-2 py-1 rounded-sm border border-[#8b1e1e]/60 text-[#8b1e1e] hover:bg-[#8b1e1e] hover:text-[#faf6ed] text-[10px] font-typewriter inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                    <span>Sil</span>
+                                  </button>
+                                )}
                               </td>
                             </tr>
                           );
@@ -1295,10 +1347,20 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
             </div>
 
             <h3 className="font-typewriter font-bold text-base text-[#1f1c18]">
-              Vakayı Silmek İstiyor musunuz?
+              {caseToDelete.isOverride
+                ? 'Sisteme Sıfırlamak İstiyor musunuz?'
+                : 'Vakayı Silmek İstiyor musunuz?'}
             </h3>
             <p className="text-xs text-[#575046] leading-relaxed">
-              <strong className="text-[#1f1c18]">&ldquo;{caseToDelete}&rdquo;</strong> kalıcı olarak Firestore veritabanından silinecektir.
+              {caseToDelete.isOverride ? (
+                <>
+                  <strong className="text-[#1f1c18]">&ldquo;{caseToDelete.id}&rdquo;</strong> vakasının Firestore kopyası kaldırılacak ve yerleşik sistem sürümü tekrar aktif olacaktır.
+                </>
+              ) : (
+                <>
+                  <strong className="text-[#1f1c18]">&ldquo;{caseToDelete.id}&rdquo;</strong> kalıcı olarak Firestore veritabanından silinecektir.
+                </>
+              )}
             </p>
 
             <div className="pt-2 flex items-center justify-center gap-2.5">
@@ -1314,7 +1376,44 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 onClick={() => handleConfirmDeleteCase(caseToDelete)}
                 className="py-2 px-4 bg-[#8b1e1e] hover:bg-[#6e1616] text-[#faf6ed] rounded-sm text-xs font-typewriter font-bold cursor-pointer"
               >
-                Evet, Sil
+                {caseToDelete.isOverride ? 'Evet, Sıfırla' : 'Evet, Sil'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete User Confirmation Modal */}
+      {userToDelete && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-[#1f1c18]/65 backdrop-blur-[2px]">
+          <div className="bg-[#faf6ed] border border-[#8b1e1e] rounded-sm w-full max-w-md p-6 text-center text-[#1f1c18] shadow-[0_14px_42px_rgba(31,28,24,0.25)] space-y-4">
+            <div className="w-10 h-10 rounded-sm bg-[#fffdf8] border border-[#8b1e1e] flex items-center justify-center text-[#8b1e1e] mx-auto">
+              <Trash2 className="w-5 h-5" />
+            </div>
+
+            <h3 className="font-typewriter font-bold text-base text-[#1f1c18]">
+              Kullanıcı Kaydını Silmek İstiyor musunuz?
+            </h3>
+            <p className="text-xs text-[#575046] leading-relaxed">
+              <strong className="text-[#1f1c18]">&ldquo;{userToDelete.displayName}&rdquo;</strong> ({userToDelete.uid}) kaydı Firestore <span className="font-typewriter">users</span> koleksiyonundan silinecektir.
+            </p>
+
+            <div className="pt-2 flex items-center justify-center gap-2.5">
+              <button
+                type="button"
+                disabled={isDeletingUser}
+                onClick={() => setUserToDelete(null)}
+                className="py-2 px-4 bg-[#fffdf8] hover:bg-[#ebe5d8] text-[#1f1c18] border border-[#c8bfae] rounded-sm text-xs font-typewriter cursor-pointer disabled:opacity-50"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingUser}
+                onClick={() => handleConfirmDeleteUser(userToDelete.uid)}
+                className="py-2 px-4 bg-[#8b1e1e] hover:bg-[#6e1616] text-[#faf6ed] rounded-sm text-xs font-typewriter font-bold cursor-pointer disabled:opacity-50"
+              >
+                {isDeletingUser ? 'Siliniyor...' : 'Evet, Sil'}
               </button>
             </div>
           </div>
