@@ -7,6 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Player, EvidenceItem, EnvelopeNumber, Suspect, SharedPin } from '../types';
 import { soundManager } from '../utils/audioEffects';
 import { ArchiveAudioPlayer } from './ArchiveAudioPlayer';
+import { loadPureDocumentMode, savePureDocumentMode } from '../utils/achievements';
 import {
   EvidenceMarks,
   applyEvidencePinToggle,
@@ -94,6 +95,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   // Default view mode: 'specialist' if they have role files, otherwise 'all'
   const [viewScope, setViewScope] = useState<'specialist' | 'all'>('specialist');
   const [showPinnedOnly, setShowPinnedOnly] = useState<boolean>(false);
+  const [pureDocumentMode, setPureDocumentMode] = useState<boolean>(() => loadPureDocumentMode());
 
   const caseStorageKey = scenarioId || evidenceList[0]?.id || 'default';
   const [evidenceMarks, setEvidenceMarks] = useState<EvidenceMarks>(() =>
@@ -433,6 +435,27 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                 <span>Yalnızca İşaretliler ({envelopePinnedCount})</span>
               </button>
             )}
+
+            <button
+              type="button"
+              aria-pressed={pureDocumentMode}
+              onClick={() => {
+                soundManager.playKeyClick();
+                setPureDocumentMode((prev) => {
+                  const next = !prev;
+                  savePureDocumentMode(next);
+                  return next;
+                });
+              }}
+              title="Özet bulguları gizleyip yalnızca ham resmi raporları gösterir"
+              className={`px-2.5 py-2 rounded-sm border text-xs font-typewriter font-bold transition-all cursor-pointer ${
+                pureDocumentMode
+                  ? 'bg-[#1f1c18] border-[#1f1c18] text-[#faf6ed]'
+                  : 'bg-[#fffdf8] border-[#c8bfae] text-[#575046] hover:border-[#1f1c18] hover:text-[#1f1c18]'
+              }`}
+            >
+              {pureDocumentMode ? 'Saf Belge Modu: Açık' : 'Saf Belge Modu'}
+            </button>
           </div>
         )}
       </div>
@@ -843,15 +866,21 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
             </div>
           )}
 
-          {/* Summary Box */}
-          <div className="p-3.5 bg-[#faf6ed]/60 rounded-sm border border-[#d6cdbc]/80">
-            <span className="text-[10px] font-typewriter text-[#575046] uppercase tracking-wider block mb-1 font-bold">
-              ÖZET BULGU:
-            </span>
-            <p className="text-sm text-[#1f1c18] leading-relaxed font-typewriter">
-              {activeEvidence.summary}
-            </p>
-          </div>
+          {/* Summary Box (hidden when Pure Document Mode is enabled) */}
+          {pureDocumentMode ? (
+            <div className="px-3 py-2 bg-[#faf6ed] rounded-sm border border-dashed border-[#c8bfae] text-[11px] font-typewriter text-[#7c7265]">
+              Saf Belge Modu aktif — özet gizlendi, çıkarımı ham rapordan yapın.
+            </div>
+          ) : (
+            <div className="p-3.5 bg-[#faf6ed]/60 rounded-sm border border-[#d6cdbc]/80">
+              <span className="text-[10px] font-typewriter text-[#575046] uppercase tracking-wider block mb-1 font-bold">
+                ÖZET BULGU:
+              </span>
+              <p className="text-sm text-[#1f1c18] leading-relaxed font-typewriter">
+                {activeEvidence.summary}
+              </p>
+            </div>
+          )}
 
           {/* Official Report Text */}
           <div>

@@ -1,5 +1,5 @@
 {
-  "name": "Masadaki Dosya - Türkçe Dedektiflik Oyunu",
+  "name": "Suç Dosyası: Dedektiflik Oyunu",
   "description": "Arkadaşların aynı masada yan yana oturarak oynadığı asimetrik çok oyunculu (couch co-op) Türkçe dedektiflik oyunu.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

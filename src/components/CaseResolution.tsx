@@ -7,6 +7,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CaseScenario, Player, AccusationSubmission, getScenarioTotalEnvelopes } from '../types';
 import { calculateDetectiveScore, evaluateTableVerdict } from '../utils/gameRules';
 import { buildShareableVerdictText, recordCompletedCase } from '../utils/caseProgress';
+import {
+  ACHIEVEMENT_DEFINITIONS,
+  AchievementDefinition,
+  evaluateAndUnlockAchievements,
+  loadPureDocumentMode,
+} from '../utils/achievements';
 import { soundManager } from '../utils/audioEffects';
 import { 
   DetectiveProfile, 
@@ -95,6 +101,8 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
   const [isSubmittingRating, setIsSubmittingRating] = useState<boolean>(false);
   const [hasRated, setHasRated] = useState<boolean>(false);
   const [shareCopied, setShareCopied] = useState<boolean>(false);
+  const [newlyUnlockedAchievements, setNewlyUnlockedAchievements] = useState<AchievementDefinition[]>([]);
+  const [totalUnlockedAchievements, setTotalUnlockedAchievements] = useState<number>(0);
   const shareResetTimerRef = useRef<number | null>(null);
 
   // Evaluate collective table verdict
@@ -134,12 +142,29 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       solved: tableVerdict.isWon || primaryEvaluation.isSuspectCorrect,
       rankTitle: primaryEvaluation.scoreData.rankTitle,
     });
+
+    const totalGates = scenario.gates ? Object.keys(scenario.gates).length : 0;
+    const achievementResult = evaluateAndUnlockAchievements({
+      solved: tableVerdict.isWon || primaryEvaluation.isSuspectCorrect,
+      score: primaryEvaluation.displayScore,
+      playerCount: players.length,
+      isUnanimous: tableVerdict.isUnanimous,
+      gateAttempts,
+      totalGates,
+      pureDocumentMode: loadPureDocumentMode(),
+    });
+    setNewlyUnlockedAchievements(achievementResult.newlyUnlocked);
+    setTotalUnlockedAchievements(achievementResult.allUnlocked.length);
   }, [
     scenario.id,
+    scenario.gates,
+    players.length,
+    gateAttempts,
     primaryEvaluation.displayScore,
     primaryEvaluation.isSuspectCorrect,
     primaryEvaluation.scoreData.rankTitle,
     tableVerdict.isWon,
+    tableVerdict.isUnanimous,
   ]);
 
   useEffect(() => {
@@ -521,6 +546,44 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
           })}
         </div>
       </div>
+
+      {/* 3b. DEDEKTİF ROZETLERİ & BAŞARIMLAR */}
+      {(newlyUnlockedAchievements.length > 0 || totalUnlockedAchievements > 0) && (
+        <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-5 shadow-[0_2px_12px_rgba(31,28,24,0.06)] space-y-3 font-typewriter">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-dashed border-[#d6cdbc]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#1f1c18]">
+              Dedektif Rozetleri
+            </span>
+            <span className="text-[11px] font-bold text-[#8b1e1e]">
+              {totalUnlockedAchievements} / {ACHIEVEMENT_DEFINITIONS.length} Açıldı
+            </span>
+          </div>
+          {newlyUnlockedAchievements.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {newlyUnlockedAchievements.map((ach) => (
+                <div
+                  key={ach.id}
+                  className="p-3 bg-[#f0f7f2] border border-[#276749]/45 rounded-sm flex items-start gap-2.5"
+                >
+                  <span className="text-lg shrink-0" aria-hidden="true">{ach.badge}</span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#1e4e38]">
+                      Yeni Rozet: {ach.title}
+                    </p>
+                    <p className="text-[11px] text-[#4a443c] leading-snug mt-0.5">
+                      {ach.description}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-[#575046]">
+              Bu dosyada yeni rozet açılmadı. Toplam ilerlemeniz: {totalUnlockedAchievements} / {ACHIEVEMENT_DEFINITIONS.length}.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* 4. OLAYIN ADIM ADIM KRONOLOJİSİ */}
       {solution.fullChronology && solution.fullChronology.length > 0 && (

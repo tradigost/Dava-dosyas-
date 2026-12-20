@@ -134,13 +134,18 @@ export default function App() {
 
   // Dynamic custom cases state
   const [customCases, setCustomCases] = useState<CaseScenario[]>([]);
+  const [playtestScenario, setPlaytestScenario] = useState<CaseScenario | null>(null);
 
   // Accusation submissions: playerId -> submission
   const [submissions, setSubmissions] = useState<Record<string, AccusationSubmission>>({});
 
   // Merge built-in cases with uploaded custom cases (excluding drafts from lobby)
   const allScenarios = mergeScenarios(CASE_SCENARIOS, customCases, { includeDrafts: false });
-  const scenario = allScenarios.find((s) => s.id === selectedScenarioId) || allScenarios[0] || CASE_SCENARIOS[0];
+  const scenario =
+    playtestScenario ||
+    allScenarios.find((s) => s.id === selectedScenarioId) ||
+    allScenarios[0] ||
+    CASE_SCENARIOS[0];
   const totalEnvelopes = getScenarioTotalEnvelopes(scenario);
   const matchedSavedScenario = savedSession
     ? allScenarios.find((s) => s.id === savedSession.scenarioId)
@@ -427,6 +432,22 @@ export default function App() {
     setOnlineRoom(null);
     setOnlineMembers([]);
     setOnlinePins([]);
+    setPlaytestScenario(null);
+  };
+
+  const handlePlaytestCase = (sc: CaseScenario) => {
+    soundManager.playKeyClick();
+    setPlaytestScenario(sc);
+    setIsAdminModalOpen(false);
+    setOnlineRoomCode(null);
+    setSelectedScenarioId(sc.id);
+    setCurrentEnvelope(1);
+    setViewingEnvelope(1);
+    setSubmissions({});
+    setGateAttempts(0);
+    setLocalInspectorId(null);
+    setLocalEnvelopeCompleted(false);
+    setGameView('BRIEFING');
   };
 
   const handleSharePinToRoom = async (ev: EvidenceItem) => {
@@ -634,6 +655,20 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-paper-desk text-[#1f1c18] flex flex-col font-typewriter">
+      {playtestScenario && (
+        <div className="bg-[#1f1c18] text-[#faf6ed] px-4 py-1.5 text-xs font-typewriter flex flex-wrap items-center justify-between gap-2">
+          <span className="truncate">
+            PLAYTEST MODU (TASLAK): <strong>{playtestScenario.title}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={handleBackToLobby}
+            className="px-2.5 py-0.5 rounded-sm bg-[#8b1e1e] hover:bg-[#701616] text-[#faf6ed] text-[11px] font-bold cursor-pointer shrink-0"
+          >
+            Testten Çık
+          </button>
+        </div>
+      )}
       {isOffline && (
         <div className="bg-[#8b1e1e] text-[#faf6ed] px-4 py-1.5 text-center text-[11px] font-typewriter">
           İnternet bağlantısı kesildi — indirilmiş dosyalarla yerel oyuna devam edebilirsiniz.
@@ -832,6 +867,7 @@ export default function App() {
           <AdminDashboardModal
             currentUser={currentUser}
             customCases={customCases}
+            onPlaytestCase={handlePlaytestCase}
             onClose={() => setIsAdminModalOpen(false)}
           />
         )}

@@ -39,6 +39,7 @@ interface CaseWizardEditorProps {
   initialScenario?: CaseScenario | null;
   isEditing?: boolean;
   onCancel?: () => void;
+  onPlaytestCase?: (scenario: CaseScenario) => void;
 }
 
 export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
@@ -47,6 +48,7 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
   initialScenario,
   isEditing = false,
   onCancel,
+  onPlaytestCase,
 }) => {
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedEnvelopeTab, setSelectedEnvelopeTab] = useState<number>(1);
@@ -188,6 +190,12 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
     initialScenario
       ? initialScenario.solution?.confessionLetter || ''
       : 'Bu mektubu okuyorsanız oyun bitti demektir... O gece salona girdiğimde her şey çoktan açığa çıkmıştı. Bıraktığım sahte izlerin sizi yanıltacağını düşünmüştüm ama adaletten kaçamadım.'
+  );
+  const [fullChronology, setFullChronology] = useState<{ time: string; action: string; proof: string }[]>(
+    initialScenario?.solution?.fullChronology || []
+  );
+  const [confessionAudioTranscript, setConfessionAudioTranscript] = useState<string>(
+    initialScenario?.solution?.confessionAudioTranscript || ''
   );
   const [isCopied, setIsCopied] = useState(false);
 
@@ -349,15 +357,22 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
         id: s.id || `supheli-${idx + 1}`,
         name: s.name.trim() || `Şüpheli ${idx + 1}`,
         title: s.title.trim() || 'Görgü Tanığı',
+        age: Number(s.age) || 35,
         relation: s.relation.trim() || 'Maktulün Tanıdığı',
+        description: s.description.trim(),
+        motiveHypothesis: s.motiveHypothesis?.trim() || undefined,
+        photoUrl: s.photoUrl?.trim() || undefined,
         alibi: s.alibi.trim() || 'Olay saatinde evde olduğunu iddia ediyor.',
-        suspiciousQuotes: s.suspiciousQuotes.filter(Boolean).length > 0 ? s.suspiciousQuotes : ['Ben masumum.'],
+        suspiciousQuotes: s.suspiciousQuotes.map((q) => q.trim()).filter(Boolean).length > 0
+          ? s.suspiciousQuotes.map((q) => q.trim()).filter(Boolean)
+          : ['Ben masumum.'],
       })),
       evidence: evidenceList.map((ev) => ({
         ...ev,
         title: ev.title.trim() || 'Delil Dosyası',
         summary: ev.summary.trim() || 'İncelenmesi gereken kritik bulgu.',
         fullReport: ev.fullReport.trim() || 'Resmi tutanak metni.',
+        keyDeduction: ev.keyDeduction.trim() || 'Bu delilden çıkarılacak kilit bilgi.',
         narrationUrl: ev.narrationUrl?.trim() ? ev.narrationUrl.trim() : undefined,
       })),
       gates,
@@ -368,8 +383,16 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
         keyEvidenceTitle: keyEvidenceTitle.trim() || 'Olay Yeri Ses ve Kamera Kayıtları',
         verdictSummary: verdictSummary.trim() || 'Dedektif ekibinin titiz çalışması sonucu katil suçunu itiraf etmiştir.',
         confessionLetter: confessionLetter.trim() || undefined,
-        fullChronology: initialScenario?.solution?.fullChronology,
-        confessionAudioTranscript: initialScenario?.solution?.confessionAudioTranscript,
+        fullChronology: fullChronology.filter((c) => c.time.trim() || c.action.trim()).length > 0
+          ? fullChronology
+              .filter((c) => c.time.trim() || c.action.trim())
+              .map((c) => ({
+                time: c.time.trim(),
+                action: c.action.trim(),
+                proof: c.proof.trim(),
+              }))
+          : undefined,
+        confessionAudioTranscript: confessionAudioTranscript.trim() || undefined,
       },
     };
   };
@@ -906,6 +929,82 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
                       className={`${inputClass} font-typewriter text-center`}
                     />
                   </div>
+
+                  <div>
+                    <label className={labelClass}>Yaş</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={s.age || 35}
+                      onChange={(e) => {
+                        const copy = [...suspects];
+                        copy[idx].age = Number(e.target.value);
+                        setSuspects(copy);
+                      }}
+                      className={`${inputClass} font-typewriter text-center`}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Fotoğraf URL (Opsiyonel)</label>
+                    <input
+                      type="text"
+                      value={s.photoUrl || ''}
+                      onChange={(e) => {
+                        const copy = [...suspects];
+                        copy[idx].photoUrl = e.target.value;
+                        setSuspects(copy);
+                      }}
+                      placeholder="https://... veya /cases/..."
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className={labelClass}>Şüpheli Motifi (Suçlama Çeldiricisi)</label>
+                    <input
+                      type="text"
+                      value={s.motiveHypothesis || ''}
+                      onChange={(e) => {
+                        const copy = [...suspects];
+                        copy[idx].motiveHypothesis = e.target.value;
+                        setSuspects(copy);
+                      }}
+                      placeholder="Örn: Vasiyetten çıkarılma korkusu"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className={labelClass}>Kısa Profil / Açıklama</label>
+                    <textarea
+                      rows={2}
+                      value={s.description || ''}
+                      onChange={(e) => {
+                        const copy = [...suspects];
+                        copy[idx].description = e.target.value;
+                        setSuspects(copy);
+                      }}
+                      placeholder="Karakter geçmişi ve maktulle ilişkisi..."
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className={labelClass}>Şüpheli Sözler (Her satıra bir söz)</label>
+                    <textarea
+                      rows={2}
+                      value={(s.suspiciousQuotes || []).join('\n')}
+                      onChange={(e) => {
+                        const copy = [...suspects];
+                        copy[idx].suspiciousQuotes = e.target.value.split('\n');
+                        setSuspects(copy);
+                      }}
+                      placeholder="Ben o saatte dışarıdaydım.&#10;Ona borcum olduğu doğru değil."
+                      className={inputClass}
+                    />
+                  </div>
                 </div>
               </div>
             ))}
@@ -1158,6 +1257,51 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
                           className={`${inputClass} font-typewriter`}
                         />
                       </div>
+
+                      <div className="sm:col-span-3">
+                        <label className={labelClass}>Kilit Çıkarım (Key Deduction)</label>
+                        <input
+                          type="text"
+                          value={ev.keyDeduction || ''}
+                          onChange={(e) => updateEvidenceField(ev.id, 'keyDeduction', e.target.value)}
+                          placeholder="Bu belgeden elde edilen kilit bulgu..."
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={labelClass}>Belge Tarihi</label>
+                        <input
+                          type="text"
+                          value={ev.metadata?.date || ''}
+                          onChange={(e) =>
+                            updateEvidenceField(ev.id, 'metadata', {
+                              date: e.target.value,
+                              caseRef: ev.metadata?.caseRef || `ZARF-${ev.envelope}`,
+                              confidentiality: ev.metadata?.confidentiality || 'GİZLİ',
+                            })
+                          }
+                          placeholder="21.12.2026"
+                          className={`${inputClass} font-typewriter`}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className={labelClass}>Dosya Referans Kodu (caseRef)</label>
+                        <input
+                          type="text"
+                          value={ev.metadata?.caseRef || ''}
+                          onChange={(e) =>
+                            updateEvidenceField(ev.id, 'metadata', {
+                              date: ev.metadata?.date || new Date().toLocaleDateString('tr-TR'),
+                              caseRef: e.target.value,
+                              confidentiality: ev.metadata?.confidentiality || 'GİZLİ',
+                            })
+                          }
+                          placeholder="ATK-2026-01"
+                          className={`${inputClass} font-typewriter`}
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1226,6 +1370,31 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
                   className={inputClass}
                 />
               </div>
+
+              <details className="pt-2 border-t border-dashed border-[#d6cdbc]">
+                <summary className="cursor-pointer text-xs font-typewriter font-bold text-[#575046] hover:text-[#1f1c18]">
+                  Rol İpuçları (Opsiyonel)
+                </summary>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(['forensics', 'cryptology', 'profiler', 'field', 'ballistics', 'archive'] as RoleType[]).map((role) => (
+                    <div key={role}>
+                      <label className={labelClass}>{ROLES[role]?.title || role}</label>
+                      <input
+                        type="text"
+                        value={currentGate.hintByRole?.[role] || ''}
+                        onChange={(e) =>
+                          updateCurrentGate('hintByRole', {
+                            ...(currentGate.hintByRole || {}),
+                            [role]: e.target.value,
+                          })
+                        }
+                        placeholder="Bu role özel ipucu..."
+                        className={inputClass}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </details>
             </div>
           </div>
 
@@ -1334,6 +1503,91 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
                   placeholder="Katilin oylama sonrasında açılacak itiraf mektubu..."
                   className={`${inputClass} font-typewriter leading-relaxed`}
                 />
+              </div>
+
+              <div className="sm:col-span-2 pt-2 border-t border-[#d6cdbc] space-y-2">
+                <label className={labelClass}>İtiraf Ses Kaydı Metni (Opsiyonel)</label>
+                <textarea
+                  value={confessionAudioTranscript}
+                  onChange={(e) => setConfessionAudioTranscript(e.target.value)}
+                  rows={3}
+                  placeholder="Sesli itiraf dökümü (varsa)..."
+                  className={`${inputClass} font-typewriter leading-relaxed`}
+                />
+              </div>
+
+              <div className="sm:col-span-2 pt-2 border-t border-[#d6cdbc] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className={labelClass}>Olay Kronolojisi (fullChronology)</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playKeyClick();
+                      setFullChronology((prev) => [...prev, { time: '', action: '', proof: '' }]);
+                    }}
+                    className="px-2.5 py-1 bg-[#faf6ed] hover:bg-[#ebe5d8] text-[#1f1c18] border border-[#1f1c18] rounded-sm text-[11px] font-typewriter inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Adım Ekle</span>
+                  </button>
+                </div>
+
+                {fullChronology.length === 0 ? (
+                  <p className="text-[11px] text-[#7c7265] font-typewriter italic">
+                    Henüz kronoloji adımı eklenmedi. Çözüm ekranında olay sırasını göstermek için ekleyebilirsiniz.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {fullChronology.map((item, idx) => (
+                      <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 bg-[#faf6ed] border border-[#d6cdbc] rounded-sm items-center">
+                        <input
+                          type="text"
+                          value={item.time}
+                          onChange={(e) => {
+                            const copy = [...fullChronology];
+                            copy[idx] = { ...copy[idx], time: e.target.value };
+                            setFullChronology(copy);
+                          }}
+                          placeholder="22:15"
+                          className={`${inputClass} sm:col-span-2 font-typewriter`}
+                        />
+                        <input
+                          type="text"
+                          value={item.action}
+                          onChange={(e) => {
+                            const copy = [...fullChronology];
+                            copy[idx] = { ...copy[idx], action: e.target.value };
+                            setFullChronology(copy);
+                          }}
+                          placeholder="Olay açıklaması..."
+                          className={`${inputClass} sm:col-span-5`}
+                        />
+                        <input
+                          type="text"
+                          value={item.proof}
+                          onChange={(e) => {
+                            const copy = [...fullChronology];
+                            copy[idx] = { ...copy[idx], proof: e.target.value };
+                            setFullChronology(copy);
+                          }}
+                          placeholder="Kanıt..."
+                          className={`${inputClass} sm:col-span-4`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playKeyClick();
+                            setFullChronology((prev) => prev.filter((_, i) => i !== idx));
+                          }}
+                          className="sm:col-span-1 p-2 text-[#8b1e1e] hover:bg-[#fdf2f2] rounded-sm inline-flex items-center justify-center cursor-pointer"
+                          aria-label="Kronoloji adımını kaldır"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1462,6 +1716,19 @@ export const CaseWizardEditor: React.FC<CaseWizardEditorProps> = ({
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              {onPlaytestCase && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playKeyClick();
+                    onPlaytestCase(assembleScenario('draft'));
+                  }}
+                  className="px-4 py-2.5 bg-[#8b1e1e] hover:bg-[#701616] text-[#faf6ed] font-typewriter font-bold rounded-sm text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>Canlı Test Et (Playtest)</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => handleSaveWithStatus('draft')}

@@ -8,6 +8,7 @@ import { CaseScenario, getScenarioTotalEnvelopes } from '../types';
 import { ROLES } from '../data/cases';
 import { canStartScenario } from '../utils/gameRules';
 import { CompletedCasesMap, loadCompletedCases } from '../utils/caseProgress';
+import { ACHIEVEMENT_DEFINITIONS, loadUnlockedAchievements } from '../utils/achievements';
 import { soundManager } from '../utils/audioEffects';
 import {
   DetectiveProfile,
@@ -80,6 +81,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [downloadedIds, setDownloadedIds] = useState<string[]>(() => getDownloadedCaseIds());
   const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
   const [completedCases, setCompletedCases] = useState<CompletedCasesMap>(() => loadCompletedCases());
+  const unlockedAchievementCount = loadUnlockedAchievements().length;
 
   useEffect(() => {
     setCompletedCases(loadCompletedCases());
@@ -225,6 +227,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <span>Sıralama</span>
               </button>
             )}
+
+            <span
+              className="px-2.5 py-1.5 rounded-sm bg-[#fffdf8] border border-[#d6cdbc] text-[11px] font-typewriter text-[#575046] inline-flex items-center gap-1"
+              title="Kazanılan Dedektif Rozetleri"
+            >
+              <span>Rozet: {unlockedAchievementCount}/{ACHIEVEMENT_DEFINITIONS.length}</span>
+            </span>
 
             <button
               type="button"

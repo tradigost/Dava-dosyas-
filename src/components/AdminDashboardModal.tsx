@@ -21,7 +21,7 @@ import { DEMO_CUSTOM_CASE, SAMPLE_CASE_TEMPLATE } from '../data/sampleCase';
 import { CaseScenario, getScenarioTotalEnvelopes } from '../types';
 import { CaseWizardEditor } from './CaseWizardEditor';
 import { soundManager } from '../utils/audioEffects';
-import { isVerifiedAdminUser, downloadJsonFile } from '../utils/scenarioUtils';
+import { isVerifiedAdminUser, downloadJsonFile, mergeScenarios } from '../utils/scenarioUtils';
 import {
   X,
   RefreshCw,
@@ -52,12 +52,14 @@ interface AdminDashboardModalProps {
   currentUser: DetectiveProfile | null;
   onClose: () => void;
   customCases?: CaseScenario[];
+  onPlaytestCase?: (scenario: CaseScenario) => void;
 }
 
 export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   currentUser,
   onClose,
   customCases: externalCustomCases,
+  onPlaytestCase,
 }) => {
   const [activeTab, setActiveTab] = useState<'cases' | 'overview' | 'users'>('cases');
   const [caseView, setCaseView] = useState<'list' | 'wizard' | 'import'>('list');
@@ -144,7 +146,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
   const handleDownloadTemplate = () => {
     soundManager.playKeyClick();
-    downloadJsonFile('masadaki-dosya-vaka-sablonu.json', SAMPLE_CASE_TEMPLATE);
+    downloadJsonFile('suc-dosyasi-vaka-sablonu.json', SAMPLE_CASE_TEMPLATE);
   };
 
   const handleLoadDemoCase = async () => {
@@ -610,6 +612,19 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                   <span>Düzenle</span>
                                 </button>
 
+                                {onPlaytestCase && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      soundManager.playKeyClick();
+                                      onPlaytestCase(sc);
+                                    }}
+                                    className="px-2.5 py-1.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] border border-[#1f1c18] rounded-sm text-xs font-typewriter inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <span>Test Et</span>
+                                  </button>
+                                )}
+
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -739,6 +754,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                     key={editingCase ? `${isEditingExisting ? 'edit' : 'clone'}-${editingCase.id}` : 'new-case'}
                     initialScenario={editingCase}
                     isEditing={isEditingExisting}
+                    onPlaytestCase={onPlaytestCase}
                     onCancel={() => {
                       setEditingCase(null);
                       setIsEditingExisting(false);
@@ -1015,7 +1031,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   VAKA PUANLARI
                 </h3>
                 <div className="divide-y divide-[#d6cdbc] border border-[#d6cdbc] rounded-sm bg-[#fffdf8]">
-                  {CASE_SCENARIOS.map((sc) => {
+                  {mergeScenarios(CASE_SCENARIOS, customCasesList, { includeDrafts: true }).map((sc) => {
                     const stats = data?.ratingsByScenario[sc.id] || { average: 5.0, count: 0 };
                     return (
                       <div key={sc.id} className="px-4 py-3 flex items-center justify-between gap-3">
@@ -1049,7 +1065,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 ) : (
                   <div className="divide-y divide-[#d6cdbc] border border-[#d6cdbc] rounded-sm bg-[#fffdf8]">
                     {data.ratingsList.map((rate) => {
-                      const sc = CASE_SCENARIOS.find((s) => s.id === rate.scenarioId);
+                      const sc = mergeScenarios(CASE_SCENARIOS, customCasesList, { includeDrafts: true }).find((s) => s.id === rate.scenarioId);
                       return (
                         <div key={rate.id} className="p-3.5 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
