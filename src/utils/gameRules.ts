@@ -56,11 +56,13 @@ export function checkGateAnswer(
  */
 export function evaluateVotesConsensus(votes: PlayerVote[]): {
   isUnanimous: boolean;
+  isTie: boolean;
+  tiedSuspectIds: string[];
   majoritySuspectId: string;
   voteCounts: Record<string, number>;
 } {
   if (votes.length === 0) {
-    return { isUnanimous: false, majoritySuspectId: '', voteCounts: {} };
+    return { isUnanimous: false, isTie: false, tiedSuspectIds: [], majoritySuspectId: '', voteCounts: {} };
   }
 
   const counts: Record<string, number> = {};
@@ -71,20 +73,27 @@ export function evaluateVotesConsensus(votes: PlayerVote[]): {
   const firstSuspect = votes[0].suspectId;
   const isUnanimous = votes.every((v) => v.suspectId === firstSuspect);
 
-  let majoritySuspectId = firstSuspect;
   let maxCount = -1;
-  for (const [suspectId, count] of Object.entries(counts)) {
+  for (const count of Object.values(counts)) {
     if (count > maxCount) {
       maxCount = count;
-      majoritySuspectId = suspectId;
     }
   }
 
-  return { isUnanimous, majoritySuspectId, voteCounts: counts };
+  const tiedSuspectIds = Object.entries(counts)
+    .filter(([, count]) => count === maxCount)
+    .map(([suspectId]) => suspectId);
+
+  const isTie = tiedSuspectIds.length > 1;
+  const majoritySuspectId = isTie ? '' : tiedSuspectIds[0] || firstSuspect;
+
+  return { isUnanimous, isTie, tiedSuspectIds, majoritySuspectId, voteCounts: counts };
 }
 
 export interface TableVerdict {
   isWon: boolean;
+  isTie: boolean;
+  tiedSuspectIds: string[];
   majoritySuspectId: string;
   majorityCount: number;
   totalVotes: number;
@@ -96,7 +105,7 @@ export interface TableVerdict {
 
 /**
  * Evaluates the collective table verdict.
- * The table wins if and only if the majority of the votes match the true culprit.
+ * The table wins if and only if the strict majority of the votes match the true culprit.
  */
 export function evaluateTableVerdict(
   votes: { suspectId: string }[],
@@ -105,6 +114,8 @@ export function evaluateTableVerdict(
   if (votes.length === 0) {
     return {
       isWon: false,
+      isTie: false,
+      tiedSuspectIds: [],
       majoritySuspectId: '',
       majorityCount: 0,
       totalVotes: 0,
@@ -120,21 +131,27 @@ export function evaluateTableVerdict(
     counts[v.suspectId] = (counts[v.suspectId] || 0) + 1;
   }
 
-  let majoritySuspectId = votes[0].suspectId;
   let maxCount = -1;
-  for (const [suspectId, count] of Object.entries(counts)) {
+  for (const count of Object.values(counts)) {
     if (count > maxCount) {
       maxCount = count;
-      majoritySuspectId = suspectId;
     }
   }
 
-  const isWon = majoritySuspectId === correctSuspectId;
-  const isUnanimous = votes.every((v) => v.suspectId === majoritySuspectId);
+  const tiedSuspectIds = Object.entries(counts)
+    .filter(([, count]) => count === maxCount)
+    .map(([suspectId]) => suspectId);
+
+  const isTie = tiedSuspectIds.length > 1;
+  const majoritySuspectId = isTie ? '' : tiedSuspectIds[0] || votes[0].suspectId;
+  const isWon = !isTie && majoritySuspectId === correctSuspectId;
+  const isUnanimous = !isTie && votes.every((v) => v.suspectId === majoritySuspectId);
   const percentage = Math.round((maxCount / votes.length) * 100);
 
   return {
     isWon,
+    isTie,
+    tiedSuspectIds,
     majoritySuspectId,
     majorityCount: maxCount,
     totalVotes: votes.length,
@@ -143,6 +160,46 @@ export function evaluateTableVerdict(
     voteCounts: counts,
     correctSuspectId,
   };
+}
+
+/**
+ * Selects distractor evidence items balanced across envelopes (latest envelopes first, round-robin)
+ * so late-envelope solution evidence cannot be spotted by elimination.
+ */
+export function selectKeyEvidenceDistractors<T extends { id: string; envelope: number; title: string }>(
+  evidence: T[],
+  solutionTitle: string,
+  count = 4
+): T[] {
+  const candidates = evidence.filter((ev) => ev.title !== solutionTitle);
+  const byEnvelope = new Map<number, T[]>();
+
+  for (const ev of candidates) {
+    const env = Number(ev.envelope) || 1;
+    const bucket = byEnvelope.get(env) || [];
+    bucket.push(ev);
+    byEnvelope.set(env, bucket);
+  }
+
+  const envNumbers = Array.from(byEnvelope.keys()).sort((a, b) => b - a);
+  const picked: T[] = [];
+  let round = 0;
+
+  while (picked.length < count) {
+    let addedInRound = false;
+    for (const envNum of envNumbers) {
+      const bucket = byEnvelope.get(envNum);
+      if (bucket && round < bucket.length) {
+        picked.push(bucket[round]);
+        addedInRound = true;
+        if (picked.length >= count) break;
+      }
+    }
+    if (!addedInRound) break;
+    round++;
+  }
+
+  return picked;
 }
 
 /**

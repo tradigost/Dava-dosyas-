@@ -12,6 +12,7 @@ interface EnvelopeGateModalProps {
   gate: GateQuestion;
   currentEnvelope: number;
   totalEnvelopes?: number;
+  activeRole?: RoleType;
   onSuccessNextEnvelope: () => void;
   onClose: () => void;
   onIncrementAttempts: () => void;
@@ -21,6 +22,7 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
   gate,
   currentEnvelope,
   totalEnvelopes = 3,
+  activeRole,
   onSuccessNextEnvelope,
   onClose,
   onIncrementAttempts,
@@ -28,6 +30,7 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState<boolean>(false);
   const [isCorrect, setIsCorrect] = useState<boolean>(false);
+  const roleHint = activeRole && gate.hintByRole ? gate.hintByRole[activeRole] : undefined;
 
   const handleSubmit = () => {
     if (!selectedOptionId) return;
@@ -75,6 +78,15 @@ export const EnvelopeGateModal: React.FC<EnvelopeGateModalProps> = ({
           <div className="p-3.5 bg-[#faf6ed] border-l-2 border-[#8b1e1e] text-xs sm:text-sm font-bold text-[#1f1c18] leading-relaxed break-words">
             {gate.question}
           </div>
+
+          {roleHint && (
+            <div className="mt-3 p-3 bg-[#fffdf8] border border-dashed border-[#c8bfae] rounded-sm text-xs text-[#575046] leading-relaxed break-words">
+              <span className="font-bold text-[#8b1e1e] uppercase tracking-wider mr-1.5">
+                Rol İpucu ({activeRole}):
+              </span>
+              {roleHint}
+            </div>
+          )}
 
           {/* Options */}
           <div className="mt-4 space-y-2.5">

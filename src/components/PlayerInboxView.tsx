@@ -4,8 +4,9 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Player, EvidenceItem, EnvelopeNumber, Suspect } from '../types';
+import { Player, EvidenceItem, EnvelopeNumber, Suspect, SharedPin } from '../types';
 import { soundManager } from '../utils/audioEffects';
+import { ArchiveAudioPlayer } from './ArchiveAudioPlayer';
 import {
   EvidenceMarks,
   applyEvidencePinToggle,
@@ -26,15 +27,16 @@ import {
   FolderOpen,
   ChevronLeft,
   ChevronRight,
-  RotateCcw,
-  AlertTriangle,
-  Bookmark
+  Bookmark,
+  Pin,
+  Share2
 } from 'lucide-react';
 
 interface PlayerInboxViewProps {
   player: Player;
   allPlayers?: Player[];
   totalPlayers?: number;
+  scenarioId?: string;
   currentEnvelope: EnvelopeNumber;
   unlockedEnvelope?: number;
   totalEnvelopes?: number;
@@ -46,12 +48,15 @@ interface PlayerInboxViewProps {
   nextInspector?: Player | null;
   onPassTurn?: () => void;
   isEnvelopeCompleted?: boolean;
+  sharedPins?: SharedPin[];
+  onSharePin?: (evidence: EvidenceItem) => Promise<void> | void;
 }
 
 export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   player,
   allPlayers = [],
   totalPlayers = 2,
+  scenarioId,
   currentEnvelope,
   unlockedEnvelope,
   totalEnvelopes = 3,
@@ -59,6 +64,11 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   evidenceList,
   onAdvanceEnvelope,
   onGoToAccusation,
+  nextInspector = null,
+  onPassTurn,
+  isEnvelopeCompleted = false,
+  sharedPins = [],
+  onSharePin,
 }) => {
   const effectiveUnlocked = unlockedEnvelope !== undefined ? unlockedEnvelope : currentEnvelope;
   const isSoloMode = totalPlayers === 1 || allPlayers.length === 1;
@@ -85,7 +95,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   const [viewScope, setViewScope] = useState<'specialist' | 'all'>('specialist');
   const [showPinnedOnly, setShowPinnedOnly] = useState<boolean>(false);
 
-  const caseStorageKey = evidenceList[0]?.id || 'default';
+  const caseStorageKey = scenarioId || evidenceList[0]?.id || 'default';
   const [evidenceMarks, setEvidenceMarks] = useState<EvidenceMarks>(() =>
     loadEvidenceMarks(caseStorageKey)
   );
@@ -114,11 +124,19 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(
     displayedEvidenceList.length > 0 ? displayedEvidenceList[0].id : null
   );
-  const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
-  const [audioError, setAudioError] = useState<{ narration?: boolean; media?: boolean } | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState<boolean>(false);
-  const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
-  const mediaAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [isBoardOpen, setIsBoardOpen] = useState<boolean>(false);
+  const [sharedPinNoticeId, setSharedPinNoticeId] = useState<string | null>(null);
+  const [isSharingPin, setIsSharingPin] = useState<boolean>(false);
+  const shareResetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareResetTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(shareResetTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sync selected evidence when envelope, player, or viewScope changes
   useEffect(() => {
@@ -146,14 +164,11 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
     } else {
       setSelectedEvidenceId(null);
     }
-    setIsPlayingAudio(false);
   }, [currentEnvelope, player.id, viewScope, showPinnedOnly, displayedEvidenceList]);
 
   const activeEvidence = displayedEvidenceList.find((ev) => ev.id === selectedEvidenceId) || displayedEvidenceList[0];
 
   useEffect(() => {
-    setIsPlayingAudio(false);
-    setAudioError(null);
     setIsPhotoModalOpen(false);
   }, [activeEvidence?.id]);
 
@@ -179,60 +194,6 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
       return updated;
     });
   }, [caseStorageKey, activeEvidence?.id]);
-
-  const clearAudioError = (kind: 'narration' | 'media') => {
-    setAudioError((prev) => {
-      if (!prev || !prev[kind]) return prev;
-      const next = { ...prev, [kind]: false };
-      return next.narration || next.media ? next : null;
-    });
-  };
-
-  const handleAudioError = (kind: 'narration' | 'media') => {
-    setIsPlayingAudio(false);
-    setAudioError((prev) => ({ ...prev, [kind]: true }));
-  };
-
-  const handleAudioRetry = (
-    kind: 'narration' | 'media',
-    audioRef: React.RefObject<HTMLAudioElement | null>
-  ) => {
-    soundManager.playKeyClick();
-    clearAudioError(kind);
-    const el = audioRef.current;
-    if (el) {
-      el.load();
-      const playPromise = el.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {
-          // Mobile browsers may require tapping the native player controls directly after reload
-        });
-      }
-    }
-  };
-
-  const renderAudioErrorNotice = (
-    kind: 'narration' | 'media',
-    audioRef: React.RefObject<HTMLAudioElement | null>
-  ) => (
-    <div
-      role="alert"
-      className="p-2.5 bg-[#fffdf8] border border-[#8b1e1e]/50 rounded-sm flex flex-wrap items-center justify-between gap-2 text-xs font-typewriter text-[#8b1e1e]"
-    >
-      <span className="flex items-center gap-2 min-w-0">
-        <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#8b1e1e]" />
-        <span>Ses kaydı yüklenemedi veya oynatılamadı. Bağlantınızı kontrol edip tekrar deneyin.</span>
-      </span>
-      <button
-        type="button"
-        onClick={() => handleAudioRetry(kind, audioRef)}
-        className="px-2.5 py-1 bg-[#8b1e1e] hover:bg-[#701616] text-[#faf6ed] rounded-sm text-[11px] font-bold transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
-      >
-        <RotateCcw className="w-3 h-3" />
-        <span>Tekrar Dene</span>
-      </button>
-    </div>
-  );
 
   const currentIndex = displayedEvidenceList.findIndex((ev) => ev.id === activeEvidence?.id);
   const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0;
@@ -282,6 +243,28 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
     toggleEvidencePin(caseStorageKey, evidenceId);
     setEvidenceMarks((prev) => applyEvidencePinToggle(prev, evidenceId));
   };
+
+  const handleShareCurrentEvidence = async (ev: EvidenceItem) => {
+    if (!onSharePin || isSharingPin) return;
+    soundManager.playPinSound();
+    setIsSharingPin(true);
+    try {
+      await onSharePin(ev);
+      setSharedPinNoticeId(ev.id);
+      if (shareResetTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(shareResetTimerRef.current);
+      }
+      if (typeof window !== 'undefined') {
+        shareResetTimerRef.current = window.setTimeout(() => {
+          setSharedPinNoticeId(null);
+        }, 2500);
+      }
+    } finally {
+      setIsSharingPin(false);
+    }
+  };
+
+  const sortedSharedPins = [...sharedPins].reverse();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -343,83 +326,12 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   return (
     <div className="max-w-3xl mx-auto space-y-4 pb-12">
 
-      {/* Envelope Navigation & Archive Switcher Tabs */}
-      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm shadow-[0_2px_12px_rgba(31,28,24,0.07)] p-2.5 sm:p-3 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-typewriter text-[#1f1c18] font-bold uppercase tracking-wider pl-1">
-            ZARFLAR:
-          </span>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {Array.from({ length: totalEnvelopes }).map((_, idx) => {
-              const envNum = idx + 1;
-              const isUnlocked = envNum <= effectiveUnlocked;
-              const isViewing = envNum === currentEnvelope;
-
-              return (
-                <button
-                  key={envNum}
-                  type="button"
-                  disabled={!isUnlocked}
-                  onClick={() => {
-                    if (isUnlocked && onSelectEnvelope) {
-                      soundManager.playKeyClick();
-                      onSelectEnvelope(envNum);
-                    }
-                  }}
-                  className={`px-3 py-1.5 rounded-sm text-xs font-typewriter font-bold transition-all border flex items-center gap-1.5 ${
-                    isViewing
-                      ? 'bg-[#8b1e1e] text-[#faf6ed] border-[#701616] shadow-md ring-1 ring-[#701616]/40 cursor-default'
-                      : isUnlocked
-                      ? 'bg-[#fffdf8] border-[#d6cdbc] text-[#4a443c] hover:border-[#8b1e1e] hover:text-[#1f1c18] cursor-pointer active:scale-95'
-                      : 'bg-[#fffdf8]/80 border-[#c8bfae] text-[#7c7265] cursor-not-allowed opacity-50'
-                  }`}
-                  title={
-                    isViewing
-                      ? `Zarf ${envNum} (Şu an incelenen dosya)`
-                      : isUnlocked
-                      ? `Zarf ${envNum} Arşivine Göz At`
-                      : `Zarf ${envNum} Henüz Açılmadı`
-                  }
-                >
-                  <span>Zarf {envNum}</span>
-                  {!isUnlocked ? (
-                    <span className="text-[10px]">🔒</span>
-                  ) : isViewing ? (
-                    <span className="text-[9px] bg-[#fffdf8]/40 px-1 py-0.5 rounded text-[#1f1c18] font-typewriter font-bold">Aktif</span>
-                  ) : (
-                    <span className="text-[10px] text-[#276749] font-bold">✓</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Quick jump to latest open envelope if browsing archive */}
-        {currentEnvelope < effectiveUnlocked && (
-          <button
-            type="button"
-            onClick={() => {
-              if (onSelectEnvelope) {
-                soundManager.playKeyClick();
-                onSelectEnvelope(effectiveUnlocked);
-              }
-            }}
-            className="px-3 py-1.5 rounded-sm bg-[#8b1e1e]/70 border border-[#8b1e1e]/60 text-[#faf6ed] text-xs font-typewriter font-bold hover:bg-[#8b1e1e]/80 transition-all flex items-center gap-1 cursor-pointer shrink-0"
-          >
-            <span>Açık Zarfa Dön (Zarf {effectiveUnlocked})</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#faf6ed]" />
-          </button>
-        )}
-      </div>
-
-      {/* Archive Warning Banner when reviewing previous envelopes */}
+      {/* Archive Warning Banner when reviewing previous envelopes (envelope switcher lives in top bar) */}
       {currentEnvelope < effectiveUnlocked && (
-        <div className="p-3 bg-[#fffdf8]/40 border border-[#8b1e1e]/50 rounded-sm text-xs text-[#8b1e1e] flex flex-wrap items-center justify-between gap-3 shadow-md">
-          <div className="flex items-center gap-2">
-            <span className="text-base">📜</span>
-            <p>
-              <strong>ARŞİV İNCELEME MODU:</strong> Şu an daha önce açılmış olan <strong>Zarf {currentEnvelope}</strong> belgelerini inceliyorsunuz. Masanızın ulaştığı en güncel açık zarf: <strong>Zarf {effectiveUnlocked}</strong>.
+        <div className="p-3 bg-[#fffdf8] border border-[#8b1e1e]/50 rounded-sm text-xs text-[#8b1e1e] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <p className="break-words">
+              <strong>ARŞİV İNCELEME:</strong> Şu an <strong>Zarf {currentEnvelope}</strong> belgelerini görüntülüyorsunuz. Güncel açık zarf: <strong>Zarf {effectiveUnlocked}</strong>.
             </p>
           </div>
           <button
@@ -437,19 +349,16 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
         </div>
       )}
 
-      {/* Detective & Envelope Header Bar */}
-      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_2px_12px_rgba(31,28,24,0.07)]">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-sm bg-[#8b1e1e]/10 border border-[#8b1e1e]/30 flex items-center justify-center font-bold text-[#8b1e1e] font-typewriter text-sm">
+      {/* Minimal Envelope Header Bar (one focus, calm hierarchy per SKILL.md) */}
+      <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_2px_12px_rgba(31,28,24,0.07)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-sm bg-[#8b1e1e]/10 border border-[#8b1e1e]/30 flex items-center justify-center font-bold text-[#8b1e1e] font-typewriter text-xs shrink-0">
             Z{currentEnvelope}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-typewriter font-bold text-sm text-[#1f1c18]">
-                ZARF {currentEnvelope} &mdash; ADLİ SORUŞTURMA
-              </span>
-              <span className="text-[10px] bg-[#276749]/10 border border-[#276749]/40 text-[#276749] font-typewriter px-2 py-0.5 rounded-sm font-bold">
-                CANLI SENKRON
+                ZARF {currentEnvelope} / {totalEnvelopes}
               </span>
               {allEnvelopeEvidence.length > 0 && (
                 <span
@@ -463,8 +372,8 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[#575046]">
-              Masa Şefi: <strong className="text-[#1f1c18]">{player.name}</strong> ({player.role.toUpperCase()})
+            <p className="text-[11px] text-[#575046] truncate">
+              Dedektif: <strong className="text-[#1f1c18]">{player.name}</strong> ({player.role.toUpperCase()})
             </p>
           </div>
         </div>
@@ -649,7 +558,81 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                   />
                   <span>{pinnedIdSet.has(activeEvidence.id) ? 'İşaretli' : 'Önemli İşaretle'}</span>
                 </button>
+                {onSharePin && (
+                  <button
+                    type="button"
+                    disabled={isSharingPin}
+                    onClick={() => handleShareCurrentEvidence(activeEvidence)}
+                    className={`px-2.5 py-1 rounded-sm border text-[11px] font-typewriter font-bold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60 ${
+                      sharedPinNoticeId === activeEvidence.id
+                        ? 'bg-[#276749] border-[#1e4e38] text-[#faf6ed]'
+                        : 'bg-[#faf6ed] border-[#c8bfae] text-[#1f1c18] hover:border-[#1f1c18]'
+                    }`}
+                  >
+                    <Share2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {sharedPinNoticeId === activeEvidence.id
+                        ? 'Paylaşıldı ✓'
+                        : isSharingPin
+                        ? 'Paylaşılıyor...'
+                        : 'Masayla Paylaş'}
+                    </span>
+                  </button>
+                )}
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Collapsible Shared Evidence Board (Online Rooms) */}
+      {(onSharePin || sharedPins.length > 0) && (
+        <div className="bg-[#faf6ed] border border-[#d6cdbc] rounded-sm shadow-[0_2px_12px_rgba(31,28,24,0.05)] font-typewriter">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playKeyClick();
+              setIsBoardOpen((prev) => !prev);
+            }}
+            aria-expanded={isBoardOpen}
+            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-[#1f1c18] hover:bg-[#fffdf8] transition-colors cursor-pointer rounded-sm"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Pin className="w-3.5 h-3.5 text-[#8b1e1e] shrink-0" />
+              <span>Ortak Masa Panosu ({sharedPins.length})</span>
+            </span>
+            <span className="text-[10px] text-[#575046] uppercase tracking-wider shrink-0">
+              {isBoardOpen ? 'Gizle ▲' : 'Göster ▼'}
+            </span>
+          </button>
+
+          {isBoardOpen && (
+            <div className="px-3.5 pb-3.5 pt-1 border-t border-dashed border-[#d6cdbc] space-y-2">
+              {sortedSharedPins.length === 0 ? (
+                <p className="text-[11px] text-[#7c7265] italic py-2">
+                  Henüz masayla paylaşılan bir delil yok. Önemli bulduğunuz bir belgede &quot;Masayla Paylaş&quot; butonunu kullanın.
+                </p>
+              ) : (
+                sortedSharedPins.map((pin) => (
+                  <div
+                    key={pin.id}
+                    className="p-3 bg-[#fffdf8] border border-[#d6cdbc] rounded-sm space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-[#575046]">
+                      <span className="font-bold text-[#8b1e1e]">
+                        Z{pin.envelope} · {pin.pinnedByPlayerName} ({pin.pinnedByRole.toUpperCase()})
+                      </span>
+                      {pin.timestamp && <span>{pin.timestamp}</span>}
+                    </div>
+                    <p className="text-xs font-bold text-[#1f1c18] break-words">
+                      {pin.title}
+                    </p>
+                    <p className="text-[11px] text-[#575046] leading-relaxed break-words">
+                      {pin.excerpt}
+                    </p>
+                  </div>
+                ))
+              )}
             </div>
           )}
         </div>
@@ -679,31 +662,11 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
 
           {/* Optional Document Voice Narration Player */}
           {activeEvidence.narrationUrl && (
-            <div className="p-3 bg-[#faf6ed] border border-[#c8bfae] rounded-sm space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <span className="flex items-center gap-2 text-xs font-typewriter font-bold text-[#1f1c18] shrink-0">
-                  <Headphones className="w-4 h-4 text-[#8b1e1e]" />
-                  <span>BELGEYİ SESLİ DİNLE</span>
-                </span>
-                <audio
-                  ref={narrationAudioRef}
-                  key={activeEvidence.narrationUrl}
-                  src={activeEvidence.narrationUrl}
-                  controls
-                  preload="metadata"
-                  className="w-full sm:max-w-sm h-8 accent-[#8b1e1e]"
-                  onLoadedMetadata={() => clearAudioError('narration')}
-                  onPlay={() => {
-                    clearAudioError('narration');
-                    setIsPlayingAudio(true);
-                  }}
-                  onPause={() => setIsPlayingAudio(false)}
-                  onEnded={() => setIsPlayingAudio(false)}
-                  onError={() => handleAudioError('narration')}
-                />
-              </div>
-              {audioError?.narration && renderAudioErrorNotice('narration', narrationAudioRef)}
-            </div>
+            <ArchiveAudioPlayer
+              src={activeEvidence.narrationUrl}
+              label="BELGEYİ SESLİ DİNLE"
+              transcript={activeEvidence.fullReport}
+            />
           )}
 
           {/* Police Interrogation Stamp Banner */}
@@ -730,47 +693,27 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
 
           {/* Audio Wiretap / Recording Station */}
           {hasAudioStation(activeEvidence) && (
-            <div className="p-4 bg-[#fffdf8] rounded-sm border border-[#8b1e1e]/30 space-y-3">
-              <div className="flex items-center justify-between text-xs font-typewriter">
-                <span className="flex items-center gap-2 text-[#8b1e1e] font-bold">
-                  <Headphones className="w-4 h-4 animate-pulse" />
-                  <span>SES KAYDI & TELEFON DİNLEME TUTANAĞI</span>
-                </span>
-                <span className="text-[10px] text-[#4a443c] bg-[#fffdf8] px-2 py-0.5 rounded border border-[#d6cdbc]">
-                  {audioError?.media ? 'HATA' : isPlayingAudio ? '● OYNATILIYOR' : 'DURDURULDU'}
-                </span>
-              </div>
-
-              {activeEvidence.mediaUrl ? (
-                <div className="pt-1 space-y-2">
-                  <audio
-                    ref={mediaAudioRef}
-                    key={activeEvidence.mediaUrl}
-                    src={activeEvidence.mediaUrl}
-                    controls
-                    preload="metadata"
-                    className="w-full accent-[#8b1e1e] rounded-lg"
-                    onLoadedMetadata={() => clearAudioError('media')}
-                    onPlay={() => {
-                      clearAudioError('media');
-                      setIsPlayingAudio(true);
-                    }}
-                    onPause={() => setIsPlayingAudio(false)}
-                    onEnded={() => setIsPlayingAudio(false)}
-                    onError={() => handleAudioError('media')}
-                  />
-                  {audioError?.media && renderAudioErrorNotice('media', mediaAudioRef)}
-                  {activeEvidence.mediaCaption && (
-                    <p className="text-[11px] text-[#4a443c] mt-1 italic font-typewriter">{activeEvidence.mediaCaption}</p>
-                  )}
+            activeEvidence.mediaUrl ? (
+              <ArchiveAudioPlayer
+                src={activeEvidence.mediaUrl}
+                label="SES KAYDI & TELEFON DİNLEME TUTANAĞI"
+                caption={activeEvidence.mediaCaption}
+                transcript={activeEvidence.fullReport}
+              />
+            ) : (
+              <div className="p-4 bg-[#fffdf8] rounded-sm border border-[#8b1e1e]/30 space-y-3">
+                <div className="flex items-center justify-between text-xs font-typewriter">
+                  <span className="flex items-center gap-2 text-[#8b1e1e] font-bold">
+                    <Headphones className="w-4 h-4" />
+                    <span>SES KAYDI & TELEFON DİNLEME TUTANAĞI</span>
+                  </span>
                 </div>
-              ) : (
-                <div className="p-3 bg-[#fffdf8]/60 rounded-sm border border-[#d6cdbc]/80 flex items-center justify-between gap-3">
+                <div className="p-3 bg-[#faf6ed] rounded-sm border border-[#d6cdbc] flex items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <p className="text-xs text-[#1f1c18] font-semibold font-typewriter">
-                      🎙️ {activeEvidence.mediaCaption || '112 & Telsiz Dinleme Bandı'}
+                      {activeEvidence.mediaCaption || '112 & Telsiz Dinleme Bandı'}
                     </p>
-                    <p className="text-[11px] text-[#4a443c]">
+                    <p className="text-[11px] text-[#575046]">
                       Ses çözümü aşağıdaki resmi metin tutanağına aktarılmıştır.
                     </p>
                   </div>
@@ -785,8 +728,8 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                     Bandı Oynat
                   </button>
                 </div>
-              )}
-            </div>
+              </div>
+            )
           )}
 
           {/* Crime Scene Photo Embed */}
@@ -816,7 +759,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                   className="w-full h-auto max-h-72 object-cover object-center group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <span className="px-3 py-1.5 rounded-lg bg-[#fffdf8]/90 text-[#8b1e1e] text-xs font-bold border border-[#8b1e1e]/40">
+                  <span className="px-3 py-1.5 rounded-sm bg-[#fffdf8]/90 text-[#8b1e1e] text-xs font-bold border border-[#8b1e1e]/40">
                     Büyük Boy İncele
                   </span>
                 </div>
@@ -835,7 +778,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
             <div className="p-3.5 sm:p-4 bg-[#fffdf8] rounded-sm border border-[#8b1e1e]/30 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-typewriter">
                 <span className="flex items-center gap-2 text-[#8b1e1e] font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#8b1e1e] animate-ping inline-block" />
+                  <span className="w-2 h-2 rounded-full bg-[#8b1e1e] inline-block" />
                   <Video className="w-4 h-4 text-[#8b1e1e]" />
                   <span>CCTV GÜVENLİK KAMERASI · [CAM-02 ÇEVRE KAYDI]</span>
                 </span>
@@ -960,7 +903,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
         </div>
       )}
 
-      {/* Direct Envelope Advancement & Navigation Buttons */}
+      {/* Direct Envelope Advancement, Turn Handoff & Navigation Buttons */}
       <div className="pt-2 space-y-2">
         {currentEnvelope < effectiveUnlocked ? (
           <div className="space-y-2">
@@ -986,6 +929,36 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
               </button>
             )}
           </div>
+        ) : !isSoloMode && nextInspector && onPassTurn && !isEnvelopeCompleted ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playKeyClick();
+                onPassTurn();
+              }}
+              className="w-full py-3.5 bg-[#1f1c18] hover:bg-[#36312b] text-[#faf6ed] font-bold rounded-sm text-xs sm:text-sm transition-all shadow-[0_2px_12px_rgba(31,28,24,0.07)] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Belgelerimi İnceledim — Cihazı {nextInspector.name} Adlı Dedektife Devret</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playSuccessSound();
+                if (effectiveUnlocked < totalEnvelopes && onAdvanceEnvelope) {
+                  onAdvanceEnvelope();
+                } else {
+                  onGoToAccusation();
+                }
+              }}
+              className="w-full py-2.5 bg-[#faf6ed] hover:bg-[#ebe5d8] border border-[#c8bfae] text-[#575046] font-medium rounded-sm text-xs transition-all cursor-pointer"
+            >
+              {effectiveUnlocked < totalEnvelopes
+                ? `Sıra Devrini Atla ve Zarf ${effectiveUnlocked + 1}’i Aç`
+                : 'Sıra Devrini Atla ve Suçlamaya Geç'}
+            </button>
+          </div>
         ) : effectiveUnlocked < totalEnvelopes ? (
           <button
             type="button"
@@ -993,7 +966,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
               soundManager.playSuccessSound();
               if (onAdvanceEnvelope) onAdvanceEnvelope();
             }}
-            className="w-full py-3.5 bg-[#fffdf8] hover:bg-[#d6cdbc] border-2 border-[#8b1e1e]/60 hover:border-[#8b1e1e] text-[#8b1e1e] font-bold rounded-sm text-xs sm:text-sm transition-all shadow-[0_2px_12px_rgba(31,28,24,0.07)] flex items-center justify-center gap-2 cursor-pointer ring-2 ring-[#8b1e1e]/20"
+            className="w-full py-3.5 bg-[#fffdf8] hover:bg-[#ebe5d8] border-2 border-[#8b1e1e]/70 hover:border-[#8b1e1e] text-[#8b1e1e] font-bold rounded-sm text-xs sm:text-sm transition-all shadow-[0_2px_12px_rgba(31,28,24,0.07)] flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>✓ Zarf {effectiveUnlocked} İncelendi — Zarf {effectiveUnlocked + 1}’i Aç</span>
             <ArrowRight className="w-4 h-4 text-[#8b1e1e]" />
@@ -1002,14 +975,14 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
           <button
             type="button"
             onClick={onGoToAccusation}
-            className="w-full py-3.5 bg-[#276749] hover:bg-[#36312b] text-white font-bold rounded-sm text-xs sm:text-sm transition-all shadow-[0_2px_12px_rgba(31,28,24,0.07)] flex items-center justify-center gap-2 animate-pulse cursor-pointer"
+            className="w-full py-3.5 bg-[#276749] hover:bg-[#1e4e38] text-white font-bold rounded-sm text-xs sm:text-sm transition-all shadow-[0_2px_12px_rgba(31,28,24,0.07)] flex items-center justify-center gap-2 cursor-pointer"
           >
             <ShieldAlert className="w-4 h-4" />
             <span>✓ Son Zarf ({totalEnvelopes}) Tamamlandı — Final Suçlama ve Test Aşamasına Geç &rarr;</span>
           </button>
         )}
-        <p className="text-[11px] text-[#4a443c] text-center font-typewriter">
-          * İstediğiniz zaman yukarıdaki zarf sekmelerinden önceki zarflara dönüp belgeleri tekrar inceleyebilirsiniz.
+        <p className="text-[11px] text-[#575046] text-center font-typewriter">
+          * İstediğiniz zaman üst bardaki Z1–Z{totalEnvelopes} butonlarından önceki zarflara dönebilirsiniz.
         </p>
       </div>
 

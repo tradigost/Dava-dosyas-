@@ -62,6 +62,7 @@
         "createdAt": { "type": "string" }
       },
       "required": ["id", "title", "excerpt", "pinnedByUserId", "pinnedByPlayerName", "pinnedByRole", "envelope"]
+    },
     "RoomVote": {
       "title": "RoomVote",
       "description": "Accusation vote cast by detective in final phase",

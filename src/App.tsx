@@ -11,6 +11,8 @@ import {
   GameView,
   RoleType,
   CaseScenario,
+  EvidenceItem,
+  SharedPin,
   getScenarioTotalEnvelopes
 } from './types';
 import { CASE_SCENARIOS, ROLES } from './data/cases';
@@ -54,6 +56,9 @@ const AdminDashboardModal = lazy(() =>
 const AdGateModal = lazy(() =>
   import('./components/AdGateModal').then((m) => ({ default: m.AdGateModal }))
 );
+const EnvelopeGateModal = lazy(() =>
+  import('./components/EnvelopeGateModal').then((m) => ({ default: m.EnvelopeGateModal }))
+);
 const LeaderboardModal = lazy(() =>
   import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal }))
 );
@@ -66,7 +71,9 @@ import {
   checkRedirectResult,
   subscribeToRoom, 
   subscribeToRoomMembers, 
+  subscribeToRoomPins,
   subscribeToRoomVotes,
+  addOnlineRoomPin,
   advanceOnlineRoomEnvelope,
   submitOnlineVote,
   setOnlineRoomStatus,
@@ -86,12 +93,14 @@ export default function App() {
   const [onlineRoomCode, setOnlineRoomCode] = useState<string | null>(null);
   const [onlineRoom, setOnlineRoom] = useState<OnlineRoom | null>(null);
   const [onlineMembers, setOnlineMembers] = useState<OnlineMember[]>([]);
+  const [onlinePins, setOnlinePins] = useState<SharedPin[]>([]);
   const [isOnlineModalOpen, setIsOnlineModalOpen] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState<boolean>(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
   const [pendingNextEnvelope, setPendingNextEnvelope] = useState<number | null>(null);
+  const [pendingGateEnvelope, setPendingGateEnvelope] = useState<number | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -250,7 +259,13 @@ export default function App() {
         setGateAttempts(room.gateAttempts || 0);
 
         if (room.currentEnvelope) {
-          setViewingEnvelope((prev) => (room.currentEnvelope > prev ? room.currentEnvelope : prev));
+          setViewingEnvelope((prev) =>
+            room.status === 'briefing' || room.currentEnvelope === 1
+              ? room.currentEnvelope
+              : room.currentEnvelope > prev
+              ? room.currentEnvelope
+              : prev
+          );
         }
 
         if (room.status === 'briefing') {
@@ -271,6 +286,10 @@ export default function App() {
       setOnlineMembers(members);
     });
 
+    const unsubPins = subscribeToRoomPins(onlineRoomCode, (pins) => {
+      setOnlinePins(pins);
+    });
+
     const unsubVotes = subscribeToRoomVotes(onlineRoomCode, (votes) => {
       setSubmissions(votes);
     });
@@ -278,6 +297,7 @@ export default function App() {
     return () => {
       unsubRoom();
       unsubMembers();
+      unsubPins();
       unsubVotes();
     };
   }, [onlineRoomCode]);
@@ -406,6 +426,24 @@ export default function App() {
     setOnlineRoomCode(null);
     setOnlineRoom(null);
     setOnlineMembers([]);
+    setOnlinePins([]);
+  };
+
+  const handleSharePinToRoom = async (ev: EvidenceItem) => {
+    if (!onlineRoomCode) return;
+    const safeEvidenceId = ev.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const pin: SharedPin = {
+      id: `pin_${safeEvidenceId}_${Date.now()}`,
+      evidenceId: ev.id,
+      title: ev.title,
+      excerpt: (ev.summary || ev.fullReport).slice(0, 400),
+      category: ev.category,
+      pinnedByPlayerName: activePlayer.name,
+      pinnedByRole: activePlayer.role,
+      envelope: ev.envelope,
+      timestamp: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+    };
+    await addOnlineRoomPin(onlineRoomCode, pin);
   };
 
   const handleResumeSavedSession = () => {
@@ -524,15 +562,33 @@ export default function App() {
     }
   };
 
-  const handleAdvanceToNextEnvelope = async () => {
-    const nextEnv = currentEnvelope + 1;
-
+  const proceedAfterGate = async (nextEnv: number) => {
     if (nextEnv <= totalEnvelopes && shouldShowEnvelopeAd(scenario)) {
       setPendingNextEnvelope(nextEnv);
       return;
     }
-
     await executeAdvanceToNextEnvelope(nextEnv);
+  };
+
+  const handleAdvanceToNextEnvelope = async () => {
+    const nextEnv = currentEnvelope + 1;
+    const gateForCurrent = scenario.gates?.[currentEnvelope];
+
+    // Show EnvelopeGateModal only for real multi-option deduction gates
+    if (gateForCurrent && gateForCurrent.options.length > 1) {
+      setPendingGateEnvelope(currentEnvelope);
+      return;
+    }
+
+    await proceedAfterGate(nextEnv);
+  };
+
+  const handleGoToAccusation = async () => {
+    if (onlineRoomCode) {
+      await setOnlineRoomStatus(onlineRoomCode, 'accusation');
+    } else {
+      setGameView('ACCUSATION');
+    }
   };
 
   const handleSubmitVote = async (sub: AccusationSubmission) => {
@@ -692,6 +748,7 @@ export default function App() {
                 player={activePlayer}
                 allPlayers={players}
                 totalPlayers={onlineRoom?.playerCount || playerCount}
+                scenarioId={scenario.id}
                 currentEnvelope={viewingEnvelope}
                 unlockedEnvelope={unlockedEnvelope}
                 totalEnvelopes={totalEnvelopes}
@@ -699,10 +756,12 @@ export default function App() {
                 evidenceList={scenario.evidence}
                 suspects={scenario.suspects}
                 onAdvanceEnvelope={handleAdvanceToNextEnvelope}
-                onGoToAccusation={() => setGameView('ACCUSATION')}
+                onGoToAccusation={handleGoToAccusation}
                 nextInspector={nextInspector}
                 onPassTurn={handlePassTurn}
                 isEnvelopeCompleted={isEnvelopeCompleted}
+                sharedPins={onlinePins}
+                onSharePin={onlineRoomCode ? handleSharePinToRoom : undefined}
               />
             )
           )}
@@ -738,7 +797,12 @@ export default function App() {
 
       {(gameView === 'BRIEFING' || gameView === 'ENVELOPE_ACTIVE' || gameView === 'ACCUSATION') && (
         <Suspense fallback={null}>
-          <SuspectNotesDrawer scenarioId={scenario.id} suspects={scenario.suspects} />
+          <SuspectNotesDrawer
+            scenarioId={scenario.id}
+            suspects={scenario.suspects}
+            evidenceList={scenario.evidence}
+            unlockedEnvelope={unlockedEnvelope}
+          />
         </Suspense>
       )}
 
@@ -783,6 +847,23 @@ export default function App() {
         {/* First-Time How-To-Play Modal */}
         {isGuideOpen && (
           <HowToPlayModal onClose={() => setIsGuideOpen(false)} />
+        )}
+
+        {/* Envelope Deduction Gate Modal (when envelope has a multi-option gate) */}
+        {pendingGateEnvelope !== null && scenario.gates?.[pendingGateEnvelope] && (
+          <EnvelopeGateModal
+            gate={scenario.gates[pendingGateEnvelope]}
+            currentEnvelope={pendingGateEnvelope}
+            totalEnvelopes={totalEnvelopes}
+            activeRole={activePlayer.role}
+            onIncrementAttempts={handleGateIncrement}
+            onClose={() => setPendingGateEnvelope(null)}
+            onSuccessNextEnvelope={async () => {
+              const target = pendingGateEnvelope + 1;
+              setPendingGateEnvelope(null);
+              await proceedAfterGate(target);
+            }}
+          />
         )}
 
         {/* Ad Gate Between Envelopes (Free Cases Only) */}

@@ -4,6 +4,8 @@ import {
   canStartScenario,
   checkGateAnswer,
   evaluateVotesConsensus,
+  evaluateTableVerdict,
+  selectKeyEvidenceDistractors,
   calculateDetectiveScore,
   ScenarioMeta
 } from './gameRules';
@@ -83,4 +85,45 @@ test('calculateDetectiveScore computes high tier for accurate deduction', () => 
   // quiz: 13, suspect: 30, motive: 0, evidence: 15 -> total: 58
   assert.equal(moderate.totalScore, 58);
   assert.equal(moderate.rankTitle, 'Adli Vaka Araştırmacısı');
+});
+
+test('evaluateVotesConsensus and evaluateTableVerdict detect ties accurately', () => {
+  const tiedVotes = [
+    { playerId: 'p1', suspectId: 'dr-kerem', motive: 'zimmet', keyEvidence: 'kapsul' },
+    { playerId: 'p2', suspectId: 'cemil-vural', motive: 'borc', keyEvidence: 'viski' },
+  ];
+
+  const consensus = evaluateVotesConsensus(tiedVotes);
+  assert.equal(consensus.isUnanimous, false);
+  assert.equal(consensus.isTie, true);
+  assert.equal(consensus.majoritySuspectId, '');
+  assert.equal(consensus.tiedSuspectIds.length, 2);
+  assert.ok(consensus.tiedSuspectIds.includes('dr-kerem'));
+  assert.ok(consensus.tiedSuspectIds.includes('cemil-vural'));
+
+  const verdict = evaluateTableVerdict(tiedVotes, 'dr-kerem');
+  assert.equal(verdict.isTie, true);
+  assert.equal(verdict.isWon, false);
+  assert.equal(verdict.isUnanimous, false);
+  assert.equal(verdict.majoritySuspectId, '');
+  assert.equal(verdict.tiedSuspectIds.length, 2);
+});
+
+test('selectKeyEvidenceDistractors spans multiple envelopes including later ones', () => {
+  const evidence = [
+    { id: 'e1', envelope: 1, title: 'İlk Zarf Delili A' },
+    { id: 'e2', envelope: 1, title: 'İlk Zarf Delili B' },
+    { id: 'e3', envelope: 1, title: 'İlk Zarf Delili C' },
+    { id: 'e4', envelope: 2, title: 'İkinci Zarf Delili' },
+    { id: 'e5', envelope: 3, title: 'Üçüncü Zarf Delili' },
+    { id: 'e6', envelope: 3, title: 'Çözüm Delili' },
+  ];
+
+  const distractors = selectKeyEvidenceDistractors(evidence, 'Çözüm Delili', 4);
+  assert.equal(distractors.length, 4);
+  assert.ok(distractors.every((d) => d.title !== 'Çözüm Delili'));
+  const envelopes = new Set(distractors.map((d) => d.envelope));
+  assert.ok(envelopes.has(3));
+  assert.ok(envelopes.has(2));
+  assert.ok(envelopes.has(1));
 });

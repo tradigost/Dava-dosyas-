@@ -7,12 +7,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Clock,
   FileText,
   NotebookPen,
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspect } from '../types';
+import { EvidenceItem, Suspect } from '../types';
 import { soundManager } from '../utils/audioEffects';
 import {
   GENERAL_NOTE_KEY,
@@ -28,6 +29,8 @@ import {
 export interface SuspectNotesDrawerProps {
   scenarioId: string;
   suspects: Suspect[];
+  evidenceList?: EvidenceItem[];
+  unlockedEnvelope?: number;
 }
 
 interface StatusConfig {
@@ -118,15 +121,28 @@ const SuspectAvatar: React.FC<{ suspect: Suspect; size?: 'sm' | 'md' }> = ({
 export const SuspectNotesDrawer: React.FC<SuspectNotesDrawerProps> = ({
   scenarioId,
   suspects,
+  evidenceList = [],
+  unlockedEnvelope,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [drawerTab, setDrawerTab] = useState<'notes' | 'timeline'>('notes');
   const [notes, setNotes] = useState<ScenarioNotes>(() => loadScenarioNotes(scenarioId));
 
   useEffect(() => {
     setNotes(loadScenarioNotes(scenarioId));
     setFocusedId(null);
+    setDrawerTab('notes');
   }, [scenarioId]);
+
+  const timelineItems = useMemo(() => {
+    const maxEnv = unlockedEnvelope ?? 99;
+    return evidenceList
+      .map((ev, index) => ({ ev, index }))
+      .filter(({ ev }) => ev.envelope <= maxEnv)
+      .sort((a, b) => a.ev.envelope - b.ev.envelope || a.index - b.index)
+      .map(({ ev }) => ev);
+  }, [evidenceList, unlockedEnvelope]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -297,8 +313,79 @@ export const SuspectNotesDrawer: React.FC<SuspectNotesDrawerProps> = ({
 
         {/* Drawer Body */}
         {!activeFocusedId ? (
-          /* Deck View */
           <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-2.5">
+            {evidenceList.length > 0 && (
+              <div className="grid grid-cols-2 gap-1.5 pb-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playKeyClick();
+                    setDrawerTab('notes');
+                  }}
+                  aria-pressed={drawerTab === 'notes'}
+                  className={`px-2.5 py-2 rounded-sm border text-xs font-bold transition-colors cursor-pointer ${
+                    drawerTab === 'notes'
+                      ? 'bg-[#1f1c18] text-[#faf6ed] border-[#1f1c18]'
+                      : 'bg-[#faf6ed] text-[#575046] border-[#c8bfae] hover:border-[#1f1c18] hover:text-[#1f1c18]'
+                  }`}
+                >
+                  Şüpheli Kartları
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playKeyClick();
+                    setDrawerTab('timeline');
+                  }}
+                  aria-pressed={drawerTab === 'timeline'}
+                  className={`px-2.5 py-2 rounded-sm border text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                    drawerTab === 'timeline'
+                      ? 'bg-[#1f1c18] text-[#faf6ed] border-[#1f1c18]'
+                      : 'bg-[#faf6ed] text-[#575046] border-[#c8bfae] hover:border-[#1f1c18] hover:text-[#1f1c18]'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Zaman Çizelgesi</span>
+                </button>
+              </div>
+            )}
+
+            {drawerTab === 'timeline' && evidenceList.length > 0 ? (
+              timelineItems.length > 0 ? (
+                <div className="relative pl-5 space-y-3 pt-1 before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-px before:bg-[#c8bfae]">
+                  {timelineItems.map((ev) => (
+                    <div key={ev.id} className="relative">
+                      <span
+                        aria-hidden="true"
+                        className="absolute -left-[18px] top-2.5 w-2.5 h-2.5 rounded-full bg-[#8b1e1e] border border-[#faf6ed]"
+                      />
+                      <div className="bg-[#faf6ed] border border-[#d6cdbc] rounded-sm p-3 shadow-[0_2px_8px_rgba(31,28,24,0.05)] space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+                          <span className="px-1.5 py-0.5 rounded-sm bg-[#8b1e1e]/10 border border-[#8b1e1e]/30 text-[#8b1e1e]">
+                            Z{ev.envelope}
+                          </span>
+                          {ev.metadata?.date && (
+                            <span className="text-[#7c7265]">{ev.metadata.date}</span>
+                          )}
+                        </div>
+                        <p className="text-xs font-bold text-[#1f1c18] leading-snug break-words">
+                          {ev.title}
+                        </p>
+                        <p className="text-[11px] text-[#575046] leading-relaxed break-words">
+                          {ev.summary}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-4 bg-[#faf6ed] border border-dashed border-[#c8bfae] rounded-sm text-center text-xs text-[#575046]">
+                  Açılan zarflarda henüz kronolojik delil bulunmuyor.
+                </div>
+              )
+            ) : (
+              <>
+            {/* Deck View */}
             {suspects.map((suspect) => {
               const entry = getNoteEntry(notes, suspect.id);
               const hasText = entry.text.trim().length > 0;
@@ -387,6 +474,8 @@ export const SuspectNotesDrawer: React.FC<SuspectNotesDrawerProps> = ({
                 </button>
               );
             })()}
+              </>
+            )}
           </div>
         ) : (
           /* Focused Card View */

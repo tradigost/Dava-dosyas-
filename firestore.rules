@@ -5,7 +5,7 @@ rules_version = '2';
 // ===============================================================
 //
 // Collection: users
-// Document ID: {userId} (Firebase Auth UID, or guest_* / user_email_* fallback UID)
+// Document ID: {userId} (Firebase Auth UID, or local guest_* fallback UID)
 // Fields:
 //   - uid: string (required, immutable, == userId, 1..128 chars)
 //   - displayName: string (required, 1..150 chars)
@@ -126,10 +126,10 @@ service cloud.firestore {
     }
 
     function isGuestOrFallbackUid(id) {
-      return isValidId(id) && id.matches('^(guest_|user_email_)[a-zA-Z0-9_\\-]+$');
+      return isValidId(id) && id.matches('^guest_[a-zA-Z0-9_\\-]+$');
     }
 
-    // Allows verified admin, matching Firebase Auth owner, or local guest/email fallback UIDs
+    // Allows verified admin, matching Firebase Auth owner, or local guest_* fallback UIDs
     function canActAsUser(targetUserId) {
       return isAdmin()
         || isOwner(targetUserId)
@@ -405,7 +405,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(caseId);
     }
 
-    // Investigation Rooms (Co-op multiplayer room sync; supports guest & auth detectives)
+    // Investigation Rooms (Co-op multiplayer room sync; mutations require admin, host, or room member)
     match /rooms/{roomId} {
       allow get: if isValidId(roomId);
       allow list: if isAdmin();
@@ -417,6 +417,10 @@ service cloud.firestore {
         && request.resource.data.gateAttempts == 0;
       allow update: if isValidId(roomId)
         && isValidRoom(roomId, request.resource.data)
+        && (isAdmin()
+          || (isAuthenticated()
+            && (resource.data.hostId == request.auth.uid
+              || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)))))
         && request.resource.data.roomCode == resource.data.roomCode
         && request.resource.data.hostId == resource.data.hostId
         && request.resource.data.scenarioId == resource.data.scenarioId
@@ -449,13 +453,21 @@ service cloud.firestore {
         allow create: if isValidId(roomId)
           && isValidId(pinId)
           && exists(/databases/$(database)/documents/rooms/$(roomId))
-          && isValidRoomPin(pinId, request.resource.data);
+          && isValidRoomPin(pinId, request.resource.data)
+          && (isAdmin()
+            || (isAuthenticated()
+              && isOwner(request.resource.data.pinnedByUserId)
+              && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))));
         allow update: if isValidId(roomId)
           && isValidId(pinId)
           && exists(/databases/$(database)/documents/rooms/$(roomId))
           && isValidRoomPin(pinId, request.resource.data)
           && request.resource.data.id == resource.data.id
-          && request.resource.data.pinnedByUserId == resource.data.pinnedByUserId;
+          && request.resource.data.pinnedByUserId == resource.data.pinnedByUserId
+          && (isAdmin()
+            || (isAuthenticated()
+              && request.resource.data.pinnedByUserId == request.auth.uid
+              && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))));
         allow delete: if isAdmin()
           || (isAuthenticated()
             && exists(/databases/$(database)/documents/rooms/$(roomId))
@@ -468,12 +480,18 @@ service cloud.firestore {
         allow create: if isValidId(roomId)
           && isValidId(voterId)
           && exists(/databases/$(database)/documents/rooms/$(roomId))
-          && isValidRoomVote(voterId, request.resource.data);
+          && isValidRoomVote(voterId, request.resource.data)
+          && (isAdmin()
+            || (isOwner(voterId)
+              && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))));
         allow update: if isValidId(roomId)
           && isValidId(voterId)
           && exists(/databases/$(database)/documents/rooms/$(roomId))
           && isValidRoomVote(voterId, request.resource.data)
-          && request.resource.data.playerId == resource.data.playerId;
+          && request.resource.data.playerId == resource.data.playerId
+          && (isAdmin()
+            || (isOwner(voterId)
+              && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))));
         allow delete: if isAdmin();
       }
     }

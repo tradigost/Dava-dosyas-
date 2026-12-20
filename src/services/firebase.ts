@@ -492,30 +492,7 @@ export async function loginWithEmail(params: {
     return profile;
   } catch (err: any) {
     if (err.code === 'auth/operation-not-allowed' || err.code === 'auth/admin-restricted-operation') {
-      console.warn('Firebase email auth provider not enabled; using direct account match.');
-      const fallbackUid = `user_email_${btoa(cleanEmail).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`;
-      let foundName = cleanEmail.split('@')[0];
-      try {
-        const userDoc = await getDoc(doc(db, 'users', fallbackUid));
-        if (userDoc.exists()) {
-          foundName = userDoc.data().displayName || foundName;
-        }
-      } catch (e) {}
-
-      const profile: DetectiveProfile = {
-        uid: fallbackUid,
-        displayName: foundName,
-        email: cleanEmail,
-        isGuest: false,
-        isAnonymous: false,
-      };
-
-      try {
-        localStorage.setItem('detective_local_user', JSON.stringify(profile));
-      } catch (e) {}
-
-      notifyAuthListeners(profile);
-      return profile;
+      throw new Error('E-posta/şifre girişi Firebase üzerinde şu an devre dışı. Lütfen Google veya Misafir girişi kullanın.');
     }
 
     if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {

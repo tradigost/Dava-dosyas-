@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { CaseScenario, Player, AccusationSubmission } from '../types';
+import { CaseScenario, Player, AccusationSubmission, getScenarioTotalEnvelopes } from '../types';
 import { calculateDetectiveScore, evaluateTableVerdict } from '../utils/gameRules';
 import { buildShareableVerdictText, recordCompletedCase } from '../utils/caseProgress';
 import { soundManager } from '../utils/audioEffects';
@@ -88,6 +88,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
   currentUser,
 }) => {
   const { solution } = scenario;
+  const solutionEnvelopeNumber = getScenarioTotalEnvelopes(scenario) + 1;
   const [selectedStars, setSelectedStars] = useState<number>(5);
   const [hoverStars, setHoverStars] = useState<number | null>(null);
   const [commentText, setCommentText] = useState<string>('');
@@ -303,7 +304,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
             <span>ORTAK MASA KARARI: BAŞARILI SORUŞTURMA</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-cinzel font-black text-[#1f1c18] break-words">
+          <h2 className="text-2xl sm:text-3xl font-typewriter font-black text-[#1f1c18] break-words">
             Tebrikler Dedektifler! Masa Oyunu Kazandı!
           </h2>
 
@@ -328,28 +329,45 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       ) : (
         <div className="bg-[#fdf2f2] border-2 border-[#8b1e1e] rounded-sm p-5 sm:p-8 shadow-[0_2px_12px_rgba(31,28,24,0.07)] relative overflow-hidden">
           <div className="inline-block mb-3 sm:mb-0 sm:absolute sm:top-6 sm:right-6 border-2 border-[#8b1e1e] text-[#8b1e1e] font-typewriter font-black text-xs sm:text-sm px-3 py-1 -rotate-3 uppercase tracking-widest pointer-events-none opacity-85 max-w-full">
-            MASA KAYBETTİ · KATİL KAÇTI
+            {tableVerdict.isTie ? 'EŞİTLİK · ÇOĞUNLUK YOK' : 'MASA KAYBETTİ · KATİL KAÇTI'}
           </div>
 
           <div className="flex items-center gap-2 text-[#8b1e1e] text-xs font-typewriter uppercase tracking-wider mb-2 sm:pr-64">
             <AlertOctagon className="w-5 h-5 text-[#8b1e1e] shrink-0" />
-            <span>ORTAK MASA KARARI: YANILGI</span>
+            <span>{tableVerdict.isTie ? 'ORTAK MASA KARARI: EŞİTLİK' : 'ORTAK MASA KARARI: YANILGI'}</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-cinzel font-black text-[#1f1c18] break-words">
-            Vaka Çözülemedi! Masa Çoğunluğu Yanıldı.
+          <h2 className="text-2xl sm:text-3xl font-typewriter font-black text-[#1f1c18] break-words">
+            {tableVerdict.isTie
+              ? 'Oylar Eşit Bölündü — Çoğunluk Sağlanamadı'
+              : 'Vaka Çözülemedi! Masa Çoğunluğu Yanıldı.'}
           </h2>
 
           <p className="text-sm text-[#4a443c] mt-2 max-w-2xl leading-relaxed">
-            Masanın çoğunluğu {majoritySuspect ? `"${majoritySuspect.name}"` : 'farklı bir şüpheli'} üzerinde yoğunlaştı ({tableVerdict.majorityCount} / {tableVerdict.totalVotes} oy). 
-            Ancak bu şüpheler aradaki kişisel husumetlerin ve yanıltıcı ipuçlarının birer tuzağıydı! Gerçek suçlu <strong>{solution.culpritName}</strong> delillerin arasından sıyrılarak cezasız kaldı.
+            {tableVerdict.isTie ? (
+              <>
+                Masa bir çoğunluk kararında birleşemediği için ({tableVerdict.majorityCount} / {tableVerdict.totalVotes} oy eşitliği)
+                resmi suçlama düşürüldü. Gerçek suçlu <strong>{solution.culpritName}</strong> delillerin arasından sıyrılarak cezasız kaldı.
+              </>
+            ) : (
+              <>
+                Masanın çoğunluğu {majoritySuspect ? `"${majoritySuspect.name}"` : 'farklı bir şüpheli'} üzerinde yoğunlaştı ({tableVerdict.majorityCount} / {tableVerdict.totalVotes} oy).{' '}
+                Ancak bu şüpheler aradaki kişisel husumetlerin ve yanıltıcı ipuçlarının birer tuzağıydı! Gerçek suçlu <strong>{solution.culpritName}</strong> delillerin arasından sıyrılarak cezasız kaldı.
+              </>
+            )}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs font-typewriter">
             <div className="flex flex-wrap items-center gap-3">
               <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#8b1e1e]/40 rounded-sm text-[#8b1e1e] flex items-center gap-2">
                 <X className="w-4 h-4 shrink-0" />
-                <span>Masanın Tercihi: <strong>{majoritySuspect?.name || 'Belirsiz'}</strong></span>
+                <span>
+                  {tableVerdict.isTie ? (
+                    <>Masanın Durumu: <strong>Eşitlik ({tableVerdict.majorityCount}/{tableVerdict.totalVotes} Oy)</strong></>
+                  ) : (
+                    <>Masanın Tercihi: <strong>{majoritySuspect?.name || 'Belirsiz'}</strong></>
+                  )}
+                </span>
               </div>
               <div className="px-3 py-1.5 bg-[#fffdf8] border border-[#276749]/40 rounded-sm text-[#276749] flex items-center gap-2">
                 <Check className="w-4 h-4 shrink-0" />
@@ -361,14 +379,14 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
         </div>
       )}
 
-      {/* 2. ZARF 4: RESMİ ÇÖZÜM DOSYASI */}
+      {/* 2. RESMİ ÇÖZÜM DOSYASI */}
       <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm shadow-[0_2px_12px_rgba(31,28,24,0.07)] p-5 sm:p-7 space-y-4">
         <div className="flex items-center gap-2 text-[#1f1c18] text-xs font-typewriter uppercase tracking-wider">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          <span>ZARF 4: ADLİ MAHKEME DOSYASI VE ÇÖZÜM REKONSTRÜKSİYONU</span>
+          <span>ZARF {solutionEnvelopeNumber}: ADLİ MAHKEME DOSYASI VE ÇÖZÜM REKONSTRÜKSİYONU</span>
         </div>
 
-        <h3 className="text-xl sm:text-2xl font-cinzel font-bold text-[#1f1c18]">
+        <h3 className="text-xl sm:text-2xl font-typewriter font-bold text-[#1f1c18]">
           Suçun Anatomisi: <span className="text-[#276749]">{solution.culpritName}</span>
         </h3>
 
@@ -403,12 +421,13 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#c8bfae]">
           <div className="flex items-center gap-2 min-w-0">
             <Award className="w-5 h-5 text-[#1f1c18] shrink-0" />
-            <h3 className="font-cinzel text-lg sm:text-xl font-bold text-[#1f1c18] break-words">
+            <h3 className="font-typewriter text-lg sm:text-xl font-bold text-[#1f1c18] break-words">
               Bireysel Dedektif Karneleri & Sınav Puanları
             </h3>
           </div>
           <span className="text-[11px] sm:text-xs text-[#575046] font-typewriter break-words leading-relaxed min-w-0">
             TEST SORULARI (40P) + ŞÜPHELİ (30P) + MOTİF (15P) + KANIT (15P)
+            {gateAttempts > 0 ? ` · MÜHÜR DENEMESİ: ${gateAttempts}` : ''}
           </span>
         </div>
 
@@ -506,7 +525,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
       {/* 4. OLAYIN ADIM ADIM KRONOLOJİSİ */}
       {solution.fullChronology && solution.fullChronology.length > 0 && (
         <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-6">
-          <h3 className="font-cinzel text-base sm:text-lg font-bold text-[#1f1c18] mb-4 flex items-center gap-2">
+          <h3 className="font-typewriter text-base sm:text-lg font-bold text-[#1f1c18] mb-4 flex items-center gap-2">
             <FileText className="w-5 h-5 text-[#276749] shrink-0" />
             <span>Cinayetin / Sabotajın Adım Adım Kronolojisi (Adli Rekonstrüksiyon)</span>
           </h3>
@@ -544,7 +563,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
                 <span className="text-[10px] font-typewriter font-bold tracking-widest text-[#8b1e1e] uppercase block">
                   ADLİ EMANET KASASI · RESMİ DELİL #İTR-FINAL
                 </span>
-                <h3 className="font-cinzel text-lg sm:text-xl font-bold text-[#276749] break-words">
+                <h3 className="font-typewriter text-lg sm:text-xl font-bold text-[#276749] break-words">
                   Katilin Gizli İtiraf Mektubu & Suçun İtirafı
                 </h3>
               </div>
@@ -556,7 +575,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
 
           {solution.confessionLetter && (
             <div className="p-4 sm:p-6 bg-[#fffdf8] rounded-sm border border-[#8b1e1e] font-typewriter text-xs sm:text-sm text-[#4a443c] whitespace-pre-line leading-relaxed relative break-words">
-              <span className="text-[#8b1e1e] font-bold block mb-2 font-cinzel text-xs uppercase tracking-wider">
+              <span className="text-[#8b1e1e] font-bold block mb-2 font-typewriter text-xs uppercase tracking-wider">
                 [OYLAMA SONRASI AÇILAN GİZLİ İTİRAF BELGESİ]
               </span>
               {solution.confessionLetter}
@@ -576,7 +595,7 @@ export const CaseResolution: React.FC<CaseResolutionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#c8bfae]">
           <div className="flex items-center gap-2 min-w-0">
             <Star className="w-5 h-5 text-[#1f1c18] fill-current shrink-0" />
-            <h3 className="font-cinzel text-base sm:text-lg font-bold text-[#1f1c18]">
+            <h3 className="font-typewriter text-base sm:text-lg font-bold text-[#1f1c18]">
               Bu Soruşturma Dosyasına Puan Verin
             </h3>
           </div>

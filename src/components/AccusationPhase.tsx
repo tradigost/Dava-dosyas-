@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { Player, Suspect, AccusationSubmission, CaseScenario } from '../types';
 import { soundManager } from '../utils/audioEffects';
-import { evaluateVotesConsensus, evaluateTableVerdict } from '../utils/gameRules';
+import { evaluateVotesConsensus, evaluateTableVerdict, calculateDetectiveScore, selectKeyEvidenceDistractors } from '../utils/gameRules';
 import {
   NOTES_UPDATED_EVENT,
   ScenarioNotes,
@@ -198,9 +198,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
       label: scenario.solution.keyEvidenceTitle,
       isCorrect: true,
     },
-    ...scenario.evidence
-      .filter((ev) => ev.title !== scenario.solution.keyEvidenceTitle)
-      .slice(0, 4)
+    ...selectKeyEvidenceDistractors(scenario.evidence, scenario.solution.keyEvidenceTitle, 4)
       .map((ev) => ({
         id: `evidence-${ev.id}`,
         label: ev.title,
@@ -253,13 +251,13 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
     const isMotiveCorrect = selectedMotive === 'motive-solution';
     const isEvidenceCorrect = selectedEvidence === 'evidence-solution';
 
-    const quizScore = gateEntries.length > 0 
-      ? Math.round((correctQuizCount / gateEntries.length) * 40)
-      : 30;
-    const suspectScore = isSuspectCorrect ? 30 : 0;
-    const motiveScore = isMotiveCorrect ? 15 : 0;
-    const evidenceScore = isEvidenceCorrect ? 15 : 0;
-    const individualTotal = quizScore + suspectScore + motiveScore + evidenceScore;
+    const individualTotal = calculateDetectiveScore({
+      correctSuspectSelected: isSuspectCorrect,
+      correctMotiveSelected: isMotiveCorrect,
+      correctEvidenceSelected: isEvidenceCorrect,
+      quizCorrectCount: correctQuizCount,
+      quizTotalCount: gateEntries.length,
+    }).totalScore;
 
     soundManager.playPinSound();
     soundManager.playSuccessSound();
@@ -286,7 +284,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Gavel className="w-6 h-6 text-[#1f1c18] shrink-0" />
-              <h2 className="text-xl sm:text-2xl font-cinzel font-bold text-[#1f1c18] break-words">
+              <h2 className="text-xl sm:text-2xl font-typewriter font-bold text-[#1f1c18] break-words">
                 Final Soruşturması & Katil Oylaması
               </h2>
             </div>
@@ -342,7 +340,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
           <div className="mt-5 p-4 rounded-sm bg-[#fffdf8] border border-[#8b1e1e] text-[#8b1e1e] flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-full bg-[#8b1e1e] border border-[#701616] flex items-center justify-center shrink-0">
-                <Flame className="w-6 h-6 text-[#faf6ed] animate-bounce" />
+                <Flame className="w-6 h-6 text-[#faf6ed]" />
               </div>
               <div>
                 <h4 className="font-bold text-sm text-[#1f1c18]">
@@ -370,7 +368,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
       <div className="bg-[#fffdf8] border border-[#d6cdbc] rounded-sm p-4 sm:p-6 shadow-lg space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8bfae] pb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-3 h-3 rounded-full bg-[#8b1e1e] animate-ping shrink-0" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#8b1e1e] shrink-0" />
             <h3 className="font-bold text-sm sm:text-base text-[#1f1c18] break-words">
               📱 {effectivePlayer.name} ({effectivePlayer.role.toUpperCase()}) Karar ve Sınav Kağıdı
             </h3>
@@ -408,7 +406,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c8bfae] pb-2">
               <div className="flex items-center gap-2 min-w-0">
                 <FileCheck className="w-5 h-5 text-[#8b1e1e] shrink-0" />
-                <h4 className="font-cinzel font-bold text-sm text-[#1f1c18]">
+                <h4 className="font-typewriter font-bold text-sm text-[#1f1c18]">
                   Aşama 1: Bireysel Adli Soruşturma Sınavı (40 Puan)
                 </h4>
               </div>
@@ -469,7 +467,7 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
         <div className="p-4 sm:p-5 bg-[#fffdf8] border border-[#d6cdbc] rounded-sm space-y-5">
           <div className="flex items-center gap-2 border-b border-[#c8bfae] pb-2">
             <Users2 className="w-5 h-5 text-[#8b1e1e]" />
-            <h4 className="font-cinzel font-bold text-sm text-[#1f1c18]">
+            <h4 className="font-typewriter font-bold text-sm text-[#1f1c18]">
               Aşama 2: Katil Suçlama & Ortak Masa Oylaması (60 Puan)
             </h4>
           </div>
@@ -514,11 +512,11 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
                           onError={() =>
                             setFailedPhotoIds((prev) => ({ ...prev, [suspect.id]: true }))
                           }
-                          className="w-10 h-10 rounded-lg border border-[#c8bfae] object-cover shrink-0"
+                          className="w-10 h-10 rounded-sm border border-[#c8bfae] object-cover shrink-0"
                         />
                       ) : (
                         <div
-                          className={`w-10 h-10 rounded-lg border flex items-center justify-center font-bold text-xs shrink-0 ${suspect.photoPlaceholder?.silhouetteStyle || 'bg-[#d6cdbc] border-[#c8bfae] text-[#4a443c]'}`}
+                          className={`w-10 h-10 rounded-sm border flex items-center justify-center font-bold text-xs shrink-0 ${suspect.photoPlaceholder?.silhouetteStyle || 'bg-[#d6cdbc] border-[#c8bfae] text-[#4a443c]'}`}
                         >
                           {suspect.photoPlaceholder?.initials || suspect.name.slice(0, 2).toUpperCase()}
                         </div>
@@ -687,8 +685,10 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
             Masa Oy Dağılımı ve Dedektif Durumu:
           </h4>
           {tableVerdict && tableVerdict.totalVotes > 0 && (
-            <span className="text-xs font-typewriter text-[#8b1e1e] bg-[#fffdf8] border border-[#8b1e1e]/30 px-2.5 py-0.5 rounded break-words max-w-full">
-              Lider Tercih: {suspects.find((s) => s.id === tableVerdict.majoritySuspectId)?.name || 'Eşitlik'} ({tableVerdict.majorityCount}/{tableVerdict.totalVotes} Oy)
+            <span className="text-xs font-typewriter text-[#8b1e1e] bg-[#fffdf8] border border-[#8b1e1e]/30 px-2.5 py-0.5 rounded-sm break-words max-w-full">
+              {tableVerdict.isTie
+                ? `Eşitlik! Çoğunluk sağlanamadı (${tableVerdict.majorityCount}/${tableVerdict.totalVotes} Oy)`
+                : `Lider Tercih: ${suspects.find((s) => s.id === tableVerdict.majoritySuspectId)?.name || 'Eşitlik'} (${tableVerdict.majorityCount}/${tableVerdict.totalVotes} Oy)`}
             </span>
           )}
         </div>
@@ -729,15 +729,19 @@ export const AccusationPhase: React.FC<AccusationPhaseProps> = ({
 
         {/* Proceed to Verdict Button */}
         {allPlayersVoted && (
-          <div className="mt-5 p-4 bg-[#fffdf8] border border-[#276749]/50 rounded-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className={`mt-5 p-4 bg-[#fffdf8] border rounded-sm flex flex-col sm:flex-row items-center justify-between gap-3 ${tableVerdict?.isTie ? 'border-[#8b1e1e]/60' : 'border-[#276749]/50'}`}>
             <div>
-              <p className="text-xs font-bold text-[#276749]">
+              <p className={`text-xs font-bold ${tableVerdict?.isTie ? 'text-[#8b1e1e]' : 'text-[#276749]'}`}>
                 {consensus.isUnanimous
                   ? '🎯 Tüm dedektifler oy birliğiyle ortak karar verdi!'
+                  : tableVerdict?.isTie
+                  ? '⚖️ Eşitlik! Çoğunluk sağlanamadı.'
                   : '⚖️ Tüm oylar toplandı! Masa çoğunluk kararı hazır.'}
               </p>
               <p className="text-[11px] text-[#4a443c] mt-0.5">
-                Resmi çözümü, masa kazanma/kaybetme sonucunu ve bireysel dedektif karnelerini görüntüleyin.
+                {tableVerdict?.isTie
+                  ? 'Oylardan biri değişmezse eşitlik nedeniyle masa davayı kaybeder. Yine de kararı açabilirsiniz.'
+                  : 'Resmi çözümü, masa kazanma/kaybetme sonucunu ve bireysel dedektif karnelerini görüntüleyin.'}
               </p>
             </div>
 
