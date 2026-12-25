@@ -7,7 +7,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Player, EvidenceItem, EnvelopeNumber, Suspect, SharedPin } from '../types';
 import { soundManager } from '../utils/audioEffects';
 import { ArchiveAudioPlayer } from './ArchiveAudioPlayer';
+import { InteractivePuzzleCard } from './InteractivePuzzleCard';
 import { loadPureDocumentMode, savePureDocumentMode } from '../utils/achievements';
+import { loadSolvedPuzzles, markPuzzleSolved } from '../utils/puzzleUtils';
 import {
   EvidenceMarks,
   applyEvidencePinToggle,
@@ -30,7 +32,9 @@ import {
   ChevronRight,
   Bookmark,
   Pin,
-  Share2
+  Share2,
+  Lock,
+  Unlock
 } from 'lucide-react';
 
 interface PlayerInboxViewProps {
@@ -100,6 +104,9 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
   const caseStorageKey = scenarioId || evidenceList[0]?.id || 'default';
   const [evidenceMarks, setEvidenceMarks] = useState<EvidenceMarks>(() =>
     loadEvidenceMarks(caseStorageKey)
+  );
+  const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>(() =>
+    loadSolvedPuzzles(caseStorageKey)
   );
   const lastCaseKeyRef = useRef<string>(caseStorageKey);
   const dossierTopRef = useRef<HTMLDivElement | null>(null);
@@ -179,6 +186,7 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
     if (lastCaseKeyRef.current !== caseStorageKey) {
       lastCaseKeyRef.current = caseStorageKey;
       const loaded = loadEvidenceMarks(caseStorageKey);
+      setSolvedPuzzleIds(loadSolvedPuzzles(caseStorageKey));
       setEvidenceMarks(
         activeEvidence?.id
           ? markEvidenceRead(caseStorageKey, activeEvidence.id)
@@ -244,6 +252,10 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
     soundManager.playPinSound();
     toggleEvidencePin(caseStorageKey, evidenceId);
     setEvidenceMarks((prev) => applyEvidencePinToggle(prev, evidenceId));
+  };
+
+  const handlePuzzleSolved = (puzzleId: string) => {
+    setSolvedPuzzleIds(markPuzzleSolved(caseStorageKey, puzzleId));
   };
 
   const handleShareCurrentEvidence = async (ev: EvidenceItem) => {
@@ -501,6 +513,23 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
                     >
                       {getEvidenceIcon(ev, isSelected)}
                       <span>Belge {idx + 1}</span>
+                      {ev.puzzle && (
+                        solvedPuzzleIds.includes(ev.puzzle.id) ? (
+                          <Unlock
+                            className={`w-3 h-3 ${
+                              isSelected ? 'text-[#faf6ed]' : 'text-[#276749]'
+                            }`}
+                            aria-label="Şifre çözüldü"
+                          />
+                        ) : (
+                          <Lock
+                            className={`w-3 h-3 ${
+                              isSelected ? 'text-[#faf6ed]' : 'text-[#8b1e1e]'
+                            }`}
+                            aria-label="Şifreli eklenti"
+                          />
+                        )
+                      )}
                       {isPinned && (
                         <Bookmark
                           className={`w-3 h-3 fill-current ${
@@ -891,6 +920,27 @@ export const PlayerInboxView: React.FC<PlayerInboxViewProps> = ({
               {activeEvidence.fullReport}
             </div>
           </div>
+
+          {/* Interactive Killer Cipher / Riddle */}
+          {activeEvidence.puzzle && (
+            <InteractivePuzzleCard
+              puzzle={activeEvidence.puzzle}
+              isSolved={solvedPuzzleIds.includes(activeEvidence.puzzle.id)}
+              onSolved={handlePuzzleSolved}
+              onShareFinding={
+                onSharePin
+                  ? async (title, excerpt) => {
+                      await handleShareCurrentEvidence({
+                        ...activeEvidence,
+                        id: `${activeEvidence.id}_puzzle`,
+                        title: `[ŞİFRE ÇÖZÜLDÜ] ${title}`,
+                        summary: excerpt,
+                      });
+                    }
+                  : undefined
+              }
+            />
+          )}
 
         </div>
       ) : null}

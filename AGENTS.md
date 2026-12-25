@@ -25,6 +25,7 @@ Bu dosya tüm AI araçları (Antigravity, Aider vb.) için tek kaynak kural seti
 4. **Önce token, sonra ekran:** Görsel değişiklikleri ekran ekran uygula (Lobi → Brifing → Belge İnceleme → Suçlama).
 5. **Doğrulama:** Her değişiklikten sonra `npm run lint`, ilgili testler (`npm test`) ve gerekiyorsa `npm run build` çalıştır.
 6. **Lean dokümantasyon:** Yeni `.md` dosyası açma; bu dosyayı **< 100 satır** tut. Yeni kalıcı kural eklerken eskiyi sil veya birleştir; tamamlanan planları repoda bırakma.
+7. **Yerel medya önceliği:** Görsel üretimlerinde her zaman önce yerel RTX 3090 aracını (`C:\Work\AI-Tools\qwen-image` veya Pinokio `pterm`), ses/anlatım üretimlerinde ise kurulu yerel Türkçe TTS modelini (`C:\Work\AI-Tools\drama-3-tr` + `ffmpeg`) kullan; bulut araçlarına yalnızca yerel araç çalışmazsa veya kullanıcı isterse geç.
 
 ## Aider Notu
 - Yerel yapılandırma `.aider.conf.yml` içindedir (`auto-commits: false`).

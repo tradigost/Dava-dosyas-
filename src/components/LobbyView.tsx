@@ -355,7 +355,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
                   <div className="text-[11px] font-typewriter text-[#7c7265] mt-3 pt-2 border-t border-dashed border-[#d6cdbc] flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      ~{scenario.estimatedMinutes} dk · {scenario.suspects?.length || 0} şüpheli · {getScenarioTotalEnvelopes(scenario)} zarf · ★ {stats.average}
+                      ~{scenario.estimatedMinutes} dk · {scenario.suspects?.length || 0} şüpheli · {getScenarioTotalEnvelopes(scenario)} zarf{(scenario.evidence?.filter((ev) => Boolean(ev.puzzle)).length || 0) > 0 ? ` · ${scenario.evidence?.filter((ev) => Boolean(ev.puzzle)).length} şifre` : ''} · ★ {stats.average}
                     </span>
                     <div className="flex items-center gap-2">
                       {isPaidScenario(scenario) && !hasCaseAccess(scenario, purchasedIds) && (

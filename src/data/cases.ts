@@ -6,6 +6,8 @@
 import { CaseScenario, RoleInfo, RoleType } from '../types';
 import { DEMO_CUSTOM_CASE } from './sampleCase';
 import { KANDILLI_CASE } from './kandilliCase';
+import { KUZGUN_CASE } from './kuzgunCase';
+import { ODA_404_CASE } from './oda404Case';
 
 export const ROLES: Record<RoleType, RoleInfo> = {
   forensics: {
@@ -59,6 +61,8 @@ export const ROLES: Record<RoleType, RoleInfo> = {
 };
 
 export const CASE_SCENARIOS: CaseScenario[] = [
+  KUZGUN_CASE,
+  ODA_404_CASE,
   // =========================================================================
   // VAKA 1: BOĞAZ'DA KAYIP KOLEKSİYON
   // =========================================================================

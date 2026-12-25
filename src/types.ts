@@ -30,6 +30,24 @@ export interface Player {
 
 export type EnvelopeNumber = number;
 
+export interface EvidencePuzzle {
+  id: string;
+  kind: 'code' | 'pin' | 'word' | 'visual-cipher';
+  badge?: string;
+  prompt: string;
+  riddleText?: string;
+  placeholder?: string;
+  inputMode?: 'numeric' | 'text';
+  maxLength?: number;
+  acceptedAnswers: string[];
+  hints: string[];
+  unlockTitle: string;
+  unlockStamp?: string;
+  unlockBody: string;
+  unlockKeyDeduction: string;
+  shareExcerpt?: string;
+}
+
 export interface EvidenceItem {
   id: string;
   envelope: EnvelopeNumber;
@@ -43,6 +61,7 @@ export interface EvidenceItem {
   mediaUrl?: string;
   mediaCaption?: string;
   narrationUrl?: string;
+  puzzle?: EvidencePuzzle;
   hasInteractiveTool?: 'toxicology' | 'terminal' | 'profiler-highlighter' | 'gps-map';
   interactiveToolTitle?: string;
   interactiveToolSubtitle?: string;
