@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 180" width="560" height="180" role="img" aria-labelledby="logo1-title logo1-desc">
+  <title id="logo1-title">Suç Dosyası: Dedektiflik Oyunu — Resmi Arşiv Damgası</title>
+  <desc id="logo1-desc">Manila arşiv klasörü, resmi mühür damgası ve daktilo tipografisiyle oluşturulmuş logo.</desc>
+  <defs>
+    <!-- Hafif mürekkep ve daktilo kağıdı pürüzlülüğü -->
+    <filter id="ink-bleed-1" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="0.85" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+
+  <!-- Sol Amblem: Arşiv Klasörü & Belge Rozeti -->
+  <g transform="translate(24, 24)">
+    <!-- Arka belge çerçevesi -->
+    <rect x="4" y="4" width="124" height="124" rx="4" fill="#faf6ed" stroke="#1f1c18" stroke-width="2.5" />
+    <rect x="10" y="10" width="112" height="112" rx="2" fill="none" stroke="#d6cdbc" stroke-width="1" />
+
+    <!-- Kağıt satır izleri -->
+    <line x1="22" y1="24" x2="64" y2="24" stroke="#7c7265" stroke-width="1.5" stroke-dasharray="3 2" />
+    <line x1="22" y1="31" x2="50" y2="31" stroke="#c8bfae" stroke-width="1.2" />
+
+    <!-- game-icons/icons: delapouite/open-folder.svg (CC BY 3.0) -->
+    <g transform="translate(22, 34) scale(0.16)">
+      <path d="M41 73v304.563L88.697 151H423v-30H185.514l-16-48H41zm62.303 96L43.092 455h381.605l60.211-286H103.303z" fill="#1f1c18" />
+    </g>
+
+    <!-- phosphor-icons/core: stamp.svg (MIT) kırmızı damga rozeti -->
+    <g transform="translate(80, 14)">
+      <circle cx="17" cy="17" r="16" fill="#faf6ed" stroke="#8b1e1e" stroke-width="1.6" />
+      <g transform="translate(5, 5) scale(0.094)">
+        <path d="M224,224a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,224Zm0-80v40a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V144a16,16,0,0,1,16-16h56.43L88.72,54.71A32,32,0,0,1,120,16h16a32,32,0,0,1,31.29,38.71L151.57,128H208A16,16,0,0,1,224,144ZM120.79,128h14.42l16.43-76.65A16,16,0,0,0,136,32H120a16,16,0,0,0-15.65,19.35ZM208,184V144H48v40H208Z" fill="#8b1e1e" />
+      </g>
+    </g>
+  </g>
+
+  <!-- Sağ Tipografi Kilidi -->
+  <g transform="translate(174, 34)">
+    <!-- Üst Meta Satırı -->
+    <text x="2" y="14" font-family="'JetBrains Mono', 'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="600" letter-spacing="3.2" fill="#7c7265">
+      DOSYA NO: TR-01 // ARŞİV MASASI
+    </text>
+
+    <!-- Ana Başlık: Daktilo Mürekkebi -->
+    <text x="0" y="64" font-family="'JetBrains Mono', 'Courier Prime', 'Courier New', monospace" font-size="40" font-weight="800" letter-spacing="3.5" fill="#1f1c18" filter="url(#ink-bleed-1)">
+      SUÇ DOSYASI
+    </text>
+
+    <!-- İnce Arşiv Ayırıcı Çizgi -->
+    <line x1="2" y1="78" x2="352" y2="78" stroke="#c8bfae" stroke-width="1.2" />
+
+    <!-- Resmi Damga Kutu İçinde Alt Başlık (-4 derece hafif mühür açısı) -->
+    <g transform="translate(2, 90) rotate(-3.5)">
+      <rect x="0" y="0" width="218" height="28" rx="2" fill="none" stroke="#8b1e1e" stroke-width="2" filter="url(#ink-bleed-1)" />
+      <rect x="3" y="3" width="212" height="22" rx="1" fill="none" stroke="#8b1e1e" stroke-width="0.8" />
+      <text x="109" y="18" text-anchor="middle" font-family="'JetBrains Mono', 'Courier Prime', 'Courier New', monospace" font-size="12.5" font-weight="700" letter-spacing="2.8" fill="#8b1e1e" filter="url(#ink-bleed-1)">
+        DEDEKTİFLİK OYUNU
+      </text>
+    </g>
+
+    <!-- Sağ Alt Mühür Kodu -->
+    <text x="352" y="109" text-anchor="end" font-family="'JetBrains Mono', 'Courier Prime', 'Courier New', monospace" font-size="10" font-weight="500" letter-spacing="1.8" fill="#575046">
+      GİZLİ · ÇOK OYUNCULU
+    </text>
+  </g>
+</svg>

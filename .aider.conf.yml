@@ -1,7 +1,10 @@
-# Aider local configuration (RTX 3090 + Ollama)
-model: ollama_chat/qwen3-coder:30b
-yes-always: true
+model: ollama_chat/muse-glimmer-1.5:latest
 auto-commits: false
-dark-mode: true
-edit-format: whole
-stream: true
+dirty-commits: false
+yes-always: true
+stream: false
+map-tokens: 2048
+read:
+  - AGENTS.md
+test-cmd: npm run lint && npm test && npm run build
+auto-test: true

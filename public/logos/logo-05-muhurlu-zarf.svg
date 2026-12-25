@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 180" width="560" height="180" role="img" aria-labelledby="logo5-title logo5-desc">
+  <title id="logo5-title">Suç Dosyası: Dedektiflik Oyunu — Mühürlü Zarf</title>
+  <desc id="logo5-desc">Balmumu mühürlü kilitli dava zarfı ve modern daktilo tipografisi içeren logo.</desc>
+
+  <!-- Sol Amblem: Kilitli Zarf & Balmumu Mühür -->
+  <g transform="translate(20, 26)">
+    <!-- Zarf gövdesi -->
+    <rect x="4" y="16" width="132" height="96" rx="4" fill="#faf6ed" stroke="#1f1c18" stroke-width="3" />
+    <!-- Zarf alt katlama çizgileri -->
+    <polyline points="6,110 54,68" fill="none" stroke="#c8bfae" stroke-width="2" />
+    <polyline points="134,110 86,68" fill="none" stroke="#c8bfae" stroke-width="2" />
+    <!-- Zarf üst üçgen kapağı -->
+    <polygon points="4,16 136,16 70,74" fill="#ebe5d8" stroke="#1f1c18" stroke-width="3" stroke-linejoin="round" />
+
+    <!-- phosphor-icons/core: seal-warning-duotone.svg dış tırtıklı balmumu mühür konturu (MIT) -->
+    <g transform="translate(42, 46) scale(0.22)">
+      <path d="M232,128c0,12.51-17.82,21.95-22.68,33.69-4.68,11.32,1.42,30.64-7.78,39.85s-28.53,3.1-39.85,7.78C150,214.18,140.5,232,128,232s-22-17.82-33.69-22.68c-11.32-4.68-30.65,1.42-39.85-7.78s-3.1-28.53-7.78-39.85C41.82,150,24,140.5,24,128s17.82-22,22.68-33.69C51.36,83,45.26,63.66,54.46,54.46S83,51.36,94.31,46.68C106.05,41.82,115.5,24,128,24S150,41.82,161.69,46.68c11.32,4.68,30.65-1.42,39.85,7.78s3.1,28.53,7.78,39.85C214.18,106.05,232,115.5,232,128Z" fill="#8b1e1e" stroke="#1f1c18" stroke-width="10" />
+    </g>
+
+    <!-- Mühür içi büyüteç / odak detayı (lucide-icons/lucide: folder-search esinli mercek) -->
+    <circle cx="70" cy="74" r="14" fill="none" stroke="#faf6ed" stroke-width="1.5" opacity="0.85" />
+    <circle cx="69" cy="72" r="5" fill="none" stroke="#faf6ed" stroke-width="2" />
+    <line x1="73" y1="76" x2="77" y2="80" stroke="#faf6ed" stroke-width="2.2" stroke-linecap="round" />
+  </g>
+
+  <!-- Sağ Tipografi Kilidi: Mobil & Favicon Ölçeğine Uygun Yüksek Kontrastlı İstif -->
+  <g transform="translate(178, 42)">
+    <g transform="translate(0, 0)">
+      <rect x="0" y="0" width="84" height="18" rx="2" fill="#8b1e1e" />
+      <text x="42" y="13" text-anchor="middle" font-family="'JetBrains Mono', 'Courier Prime', monospace" font-size="10" font-weight="700" letter-spacing="1.8" fill="#faf6ed">
+        ZARF #01
+      </text>
+      <text x="96" y="13" font-family="'JetBrains Mono', 'Courier Prime', monospace" font-size="10.5" font-weight="600" letter-spacing="2.4" fill="#7c7265">
+        MÜHÜRLÜ BELGE
+      </text>
+    </g>
+
+    <text x="0" y="60" font-family="'Plus Jakarta Sans', 'JetBrains Mono', system-ui, sans-serif" font-size="40" font-weight="800" letter-spacing="2.5" fill="#1f1c18">
+      SUÇ DOSYASI
+    </text>
+
+    <text x="2" y="88" font-family="'JetBrains Mono', 'Courier Prime', monospace" font-size="15.5" font-weight="700" letter-spacing="4.8" fill="#575046">
+      DEDEKTİFLİK OYUNU
+    </text>
+  </g>
+</svg>

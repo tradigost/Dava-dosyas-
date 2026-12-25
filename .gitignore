@@ -10,4 +10,6 @@ coverage/
 !.aider.conf.yml
 package-lock.json
 .firebase/
+.aistudio/
+promo/
 

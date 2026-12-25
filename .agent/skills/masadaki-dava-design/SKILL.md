@@ -1,6 +1,6 @@
 ---
 name: masadaki-dava-design
-description: Masadaki Dava oyununun sade, fiziksel belge odaklı UI/UX tasarım sistemi ve arayüz kuralları. Her ekran yenilemesinde, yeni bileşen tasarımında ve Aider görev kartlarında bu kurallara uyulur.
+description: Masadaki Dava oyununun fiziksel belge odaklı UI/UX tasarım sistemi ve ekran kuralları.
 ---
 
 # Masadaki Dava — Sade Belge Odaklı Tasarım Sistemi
@@ -51,14 +51,15 @@ Oyuncu ekrana baktığında **fiziksel bir arşiv klasöründen çıkarılmış,
 - **Orta Alan (Tek Belge):** Sadece aktif belgenin içeriği (tür etiketi, başlık, metin, varsa ses/görsel medya). Kart içinde kart (nested card) kullanımından kaçınılır.
 - **Alt Çubuk (Sabit Başparmak Alanı):**
   - Sol: `← Önceki` (ikincil, sakin buton)
-  - Sağ: `Sonraki Belge →` (veya son belgedeyse `Sonraki Zarfa Geç` / `Suçlamaya Geç` birincil amber buton)
+  - Sağ: `Sonraki Belge →` (son belgedeyse `Sonraki Zarfa Geç` birincil `#1f1c18` buton; `Suçlamaya Geç` için `#8b1e1e` damga kırmızısı)
 
 ### C. Zarf Geçişi (`EnvelopeGateModal`) & Suçlama (`AccusationPhase`)
 - Tek bir net soru/onay, geniş butonlar, gereksiz alt açıklamalar olmadan sade akış.
 
 ---
 
-## 5. Geliştirme & Aider İş Akışı Kuralları
-1. **İş Mantığını Koru:** Firebase bağlantıları, `gameRules.ts`, rol filtrelemeleri ve `soundManager` çağrıları korunur; yalnızca sunum (JSX/Tailwind) sadeleştirilir.
-2. **Önce Token / Ortak Stil, Sonra Ekran:** Değişiklikler ekran ekran (Lobi → Brifing → Belge İnceleme → Suçlama) yapılır.
-3. **Doğrulama:** Her ekran değişikliğinden sonra `npm run lint` ve `npm run build` çalıştırılır.
+## 5. Anti-AI-Slop Kuralları
+- Jenerik neon, cam (glassmorphism) veya gereksiz gradyan kart yığını kullanma.
+- Anlamsız rozet, sayaç ve etiket enflasyonundan kaçın; yalnızca oyuncunun karar vermesini sağlayan bilgiyi göster.
+- Her ekranda tek odak ve net tipografik hiyerarşi koru; süsleme amaçlı iç içe çerçeve ekleme.
+- Tutarlı fiziksel kağıt (`#ebe5d8` / `#faf6ed`) ve mürekkep (`#1f1c18` / `#8b1e1e`) paletinin dışına çıkma.
